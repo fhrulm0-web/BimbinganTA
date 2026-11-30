@@ -3,6 +3,14 @@ package com.bimbinganta.android
 import com.bimbinganta.android.util.FormatUtils
 import com.bimbinganta.shared.model.BimbinganConstants
 import com.bimbinganta.shared.model.JournalAuthorDto
+import com.bimbinganta.shared.model.JournalReferenceDto
+import com.bimbinganta.shared.model.RevisionItemDto
+import com.bimbinganta.shared.model.RevisionPriority
+import com.bimbinganta.shared.model.RevisionStatus
+import com.bimbinganta.shared.model.SessionMethod
+import com.bimbinganta.shared.model.StudentDto
+import com.bimbinganta.shared.model.SupervisionSessionDto
+import com.bimbinganta.shared.model.ThesisProjectDto
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -59,21 +67,48 @@ class FormatUtilsTest {
     }
 
     @Test
-    fun `buildFallbackWhatsappTemplate includes disclaimer, advisor, student, and optional PIN`() {
-        val msg = FormatUtils.buildFallbackWhatsappTemplate(
-            advisorName = "Dr. Sari Wulandari",
-            studentName = "Raka Pratama",
-            studentNim = "21051204012",
-            chapterFocus = "Bab 2 Tinjauan Pustaka",
-            sessionDate = "2026-05-12",
-            reviewUrl = "http://10.0.2.2:8080/review/abc123",
-            pin = "4821",
+    fun `buildSessionSummaryWhatsappMessage includes thesis, revisions, linked DOI journals, and disclaimer`() {
+        val student = StudentDto("s1", "raka@kampus.ac.id", "Raka Pratama", "21051204012", "Teknik Informatika")
+        val project = ThesisProjectDto("p1", "s1", "Sistem Bimbingan Offline-First", "2025/2026")
+        val ref = JournalReferenceDto(
+            id = "ref-1",
+            projectId = "p1",
+            doi = "10.1038/s41586-021-03292-x",
+            title = "AlphaFold Paper",
+            publishedYear = 2021,
         )
+        val session = SupervisionSessionDto(
+            id = "ses-1",
+            projectId = "p1",
+            advisorId = "adv-1",
+            advisorName = "Dr. Sari Wulandari",
+            advisorRole = BimbinganConstants.ADVISOR_ROLE_1,
+            sessionDate = "2026-05-12",
+            method = SessionMethod.ONLINE,
+            chapterFocus = "Bab 2 Tinjauan Pustaka",
+            summaryNotes = "Perkuat pustaka jurnal terbaru.",
+            revisions = listOf(
+                RevisionItemDto(
+                    id = "rev-1",
+                    sessionId = "ses-1",
+                    chapter = "Bab 2 Tinjauan Pustaka",
+                    description = "Tambahkan rujukan DOI Nature",
+                    priority = RevisionPriority.HIGH,
+                    status = RevisionStatus.COMPLETED,
+                    studentProgressNote = "Sudah ditambahkan di halaman 14.",
+                    references = listOf(ref),
+                ),
+            ),
+        )
+
+        val msg = FormatUtils.buildSessionSummaryWhatsappMessage(student, project, session)
         assertTrue(msg.contains("Yth. Dr. Sari Wulandari,"))
-        assertTrue(msg.contains("Raka Pratama (NIM: 21051204012)"))
+        assertTrue(msg.contains("Raka Pratama (NIM: 21051204012"))
+        assertTrue(msg.contains("Sistem Bimbingan Offline-First"))
         assertTrue(msg.contains("12 Mei 2026"))
-        assertTrue(msg.contains("http://10.0.2.2:8080/review/abc123"))
-        assertTrue(msg.contains("PIN Akses: 4821"))
+        assertTrue(msg.contains("Tambahkan rujukan DOI Nature"))
+        assertTrue(msg.contains("Sudah ditambahkan di halaman 14."))
+        assertTrue(msg.contains("https://doi.org/10.1038/s41586-021-03292-x"))
         assertTrue(msg.contains(BimbinganConstants.APPROVAL_DISCLAIMER))
     }
 

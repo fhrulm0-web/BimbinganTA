@@ -25,15 +25,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -323,49 +318,6 @@ fun ConfirmDeleteDialog(title: String, message: String, confirmLabel: String = "
                 colors = ButtonDefaults.buttonColors(containerColor = AcademicRose),
             ) {
                 Text(confirmLabel)
-            }
-        },
-        dismissButton = {
-            OutlinedButton(onClick = onDismiss) {
-                Text("Batal")
-            }
-        },
-    )
-}
-
-@Composable
-fun ServerUrlDialog(currentUrl: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
-    var input by remember(currentUrl) { mutableStateOf(currentUrl) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Pengaturan Server API") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Gunakan http://10.0.2.2:8080 untuk Emulator Android, " +
-                        "atau alamat IP LAN server Ktor Anda untuk perangkat fisik.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                OutlinedTextField(
-                    value = input,
-                    onValueChange = { input = it },
-                    label = { Text("URL Server BimbinganTA") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (input.isNotBlank()) {
-                        onSave(input.trim())
-                        onDismiss()
-                    }
-                },
-            ) {
-                Text("Simpan")
             }
         },
         dismissButton = {

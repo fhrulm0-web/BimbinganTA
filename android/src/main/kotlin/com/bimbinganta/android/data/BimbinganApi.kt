@@ -1,16 +1,8 @@
 package com.bimbinganta.android.data
 
 import com.bimbinganta.shared.model.AdvisorDto
-import com.bimbinganta.shared.model.AdvisorResponse
-import com.bimbinganta.shared.model.ApiErrorResponse
-import com.bimbinganta.shared.model.ApprovalLinkDto
-import com.bimbinganta.shared.model.ApprovalLinksListResponse
-import com.bimbinganta.shared.model.AuthLoginRequest
-import com.bimbinganta.shared.model.AuthRegisterRequest
-import com.bimbinganta.shared.model.AuthResponse
+import com.bimbinganta.shared.model.ApprovalStatus
 import com.bimbinganta.shared.model.CreateAdvisorRequest
-import com.bimbinganta.shared.model.CreateApprovalLinkRequest
-import com.bimbinganta.shared.model.CreateApprovalLinkResponse
 import com.bimbinganta.shared.model.CreateProjectRequest
 import com.bimbinganta.shared.model.CreateReferenceRequest
 import com.bimbinganta.shared.model.CreateRevisionRequest
@@ -18,17 +10,9 @@ import com.bimbinganta.shared.model.CreateSessionRequest
 import com.bimbinganta.shared.model.JournalLookupResponse
 import com.bimbinganta.shared.model.JournalReferenceDto
 import com.bimbinganta.shared.model.LinkReferenceRequest
-import com.bimbinganta.shared.model.MeResponse
 import com.bimbinganta.shared.model.ProjectCurrentResponse
-import com.bimbinganta.shared.model.ProjectResponse
-import com.bimbinganta.shared.model.ReferenceLinkResponse
-import com.bimbinganta.shared.model.ReferenceResponse
-import com.bimbinganta.shared.model.ReferencesListResponse
 import com.bimbinganta.shared.model.RevisionItemDto
 import com.bimbinganta.shared.model.RevisionReferenceLinkDto
-import com.bimbinganta.shared.model.RevisionResponse
-import com.bimbinganta.shared.model.SessionResponse
-import com.bimbinganta.shared.model.SessionsListResponse
 import com.bimbinganta.shared.model.StudentDto
 import com.bimbinganta.shared.model.SupervisionSessionDto
 import com.bimbinganta.shared.model.ThesisProjectDto
@@ -36,40 +20,21 @@ import com.bimbinganta.shared.model.UpdateAdvisorRequest
 import com.bimbinganta.shared.model.UpdateProjectRequest
 import com.bimbinganta.shared.model.UpdateRevisionRequest
 import com.bimbinganta.shared.model.UpdateSessionRequest
-import io.ktor.client.HttpClient
-import io.ktor.client.call.body
-import io.ktor.client.engine.HttpClientEngine
-import io.ktor.client.engine.okhttp.OkHttp
-import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.client.request.HttpRequestBuilder
-import io.ktor.client.request.delete
-import io.ktor.client.request.get
-import io.ktor.client.request.header
-import io.ktor.client.request.parameter
-import io.ktor.client.request.patch
-import io.ktor.client.request.post
-import io.ktor.client.request.setBody
-import io.ktor.client.statement.HttpResponse
-import io.ktor.client.statement.bodyAsBytes
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.ContentType
-import io.ktor.http.HttpHeaders
-import io.ktor.http.contentType
-import io.ktor.http.isSuccess
-import io.ktor.serialization.kotlinx.json.json
-import kotlinx.serialization.json.Json
-import java.io.IOException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class ApiException(val statusCode: Int, override val message: String, val code: String? = null) : Exception(message)
 
 interface BimbinganApi {
-    suspend fun register(request: AuthRegisterRequest): AuthResponse
-    suspend fun login(request: AuthLoginRequest): AuthResponse
-    suspend fun me(): StudentDto
+    suspend fun listStudents(): List<StudentDto>
+    suspend fun getStudent(studentId: String): StudentDto?
+    suspend fun createStudent(fullName: String, nim: String, studyProgram: String, email: String? = null): StudentDto
 
-    suspend fun getCurrentProject(): ProjectCurrentResponse
-    suspend fun createProject(request: CreateProjectRequest): ThesisProjectDto
+    suspend fun seedDemoData(): StudentDto
+
+    suspend fun getCurrentProject(studentId: String): ProjectCurrentResponse
+    suspend fun createProject(studentId: String, request: CreateProjectRequest): ThesisProjectDto
     suspend fun updateProject(projectId: String, request: UpdateProjectRequest): ThesisProjectDto
 
     suspend fun createAdvisor(projectId: String, request: CreateAdvisorRequest): AdvisorDto
@@ -86,6 +51,7 @@ interface BimbinganApi {
     suspend fun createSession(projectId: String, request: CreateSessionRequest): SupervisionSessionDto
     suspend fun updateSession(sessionId: String, request: UpdateSessionRequest): SupervisionSessionDto
     suspend fun deleteSession(sessionId: String)
+    suspend fun recordSessionDecision(sessionId: String, status: ApprovalStatus, advisorNote: String? = null): SupervisionSessionDto
 
     suspend fun createRevision(sessionId: String, request: CreateRevisionRequest): RevisionItemDto
     suspend fun updateRevision(revisionId: String, request: UpdateRevisionRequest): RevisionItemDto
@@ -101,319 +67,116 @@ interface BimbinganApi {
     suspend fun linkReferenceToRevision(revisionId: String, request: LinkReferenceRequest): RevisionReferenceLinkDto
 
     suspend fun unlinkReferenceFromRevision(revisionId: String, referenceId: String)
-
-    suspend fun createApprovalLink(sessionId: String, request: CreateApprovalLinkRequest): CreateApprovalLinkResponse
-
-    suspend fun getApprovalLinks(sessionId: String): List<ApprovalLinkDto>
-    suspend fun revokeApprovalLink(tokenId: String)
-
-    suspend fun downloadExportPdf(projectId: String, advisorId: String? = null, from: String? = null, to: String? = null): ByteArray
 }
 
-class KtorBimbinganApi(private val preferences: SessionPreferences, engine: HttpClientEngine? = null) : BimbinganApi {
+class LocalBimbinganApi(
+    private val store: LocalBimbinganStore,
+    private val crossrefClient: CrossrefDirectClient,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) : BimbinganApi {
 
-    private val jsonConfig = Json {
-        ignoreUnknownKeys = true
-        isLenient = true
-        encodeDefaults = true
-        explicitNulls = false
+    override suspend fun listStudents(): List<StudentDto> = withContext(ioDispatcher) {
+        store.listStudents()
     }
 
-    private val client: HttpClient = if (engine != null) {
-        HttpClient(engine) {
-            install(ContentNegotiation) { json(jsonConfig) }
-            install(HttpTimeout) {
-                requestTimeoutMillis = 20_000
-                connectTimeoutMillis = 10_000
-                socketTimeoutMillis = 20_000
-            }
-        }
-    } else {
-        HttpClient(OkHttp) {
-            install(ContentNegotiation) { json(jsonConfig) }
-            install(HttpTimeout) {
-                requestTimeoutMillis = 20_000
-                connectTimeoutMillis = 10_000
-                socketTimeoutMillis = 20_000
-            }
-        }
+    override suspend fun getStudent(studentId: String): StudentDto? = withContext(ioDispatcher) {
+        store.getStudentById(studentId)
     }
 
-    private suspend fun url(path: String): String {
-        val base = preferences.getBaseUrl().trimEnd('/')
-        val cleanPath = if (path.startsWith("/")) path else "/$path"
-        return "$base$cleanPath"
+    override suspend fun createStudent(fullName: String, nim: String, studyProgram: String, email: String?): StudentDto =
+        withContext(ioDispatcher) {
+            store.createStudent(fullName, nim, studyProgram, email)
+        }
+
+    override suspend fun seedDemoData(): StudentDto = withContext(ioDispatcher) {
+        store.seedDemoData()
     }
 
-    private suspend fun HttpRequestBuilder.attachAuth(required: Boolean = true) {
-        val token = preferences.getToken()
-        if (!token.isNullOrBlank()) {
-            header(HttpHeaders.Authorization, "Bearer $token")
-        } else if (required) {
-            // Let server return 401 cleanly if token missing
-        }
+    override suspend fun getCurrentProject(studentId: String): ProjectCurrentResponse = withContext(ioDispatcher) {
+        store.getCurrentProject(studentId)
     }
 
-    private suspend inline fun <reified T> executeJson(noinline block: suspend () -> HttpResponse): T {
-        val response = safeRequest(block)
-        ensureSuccess(response)
-        return response.body()
-    }
+    override suspend fun createProject(studentId: String, request: CreateProjectRequest): ThesisProjectDto =
+        withContext(ioDispatcher) { store.createProject(studentId, request) }
 
-    private suspend fun executeUnit(block: suspend () -> HttpResponse) {
-        val response = safeRequest(block)
-        ensureSuccess(response)
-    }
+    override suspend fun updateProject(projectId: String, request: UpdateProjectRequest): ThesisProjectDto =
+        withContext(ioDispatcher) { store.updateProject(projectId, request) }
 
-    private suspend fun safeRequest(block: suspend () -> HttpResponse): HttpResponse = try {
-        block()
-    } catch (e: ApiException) {
-        throw e
-    } catch (e: IOException) {
-        throw ApiException(
-            statusCode = 0,
-            message = "Tidak dapat terhubung ke server BimbinganTA. Periksa koneksi jaringan atau URL server.",
-        )
-    } catch (e: Exception) {
-        throw ApiException(
-            statusCode = 0,
-            message = e.message?.takeIf { it.isNotBlank() }
-                ?: "Terjadi gangguan saat menghubungi server.",
-        )
-    }
+    override suspend fun createAdvisor(projectId: String, request: CreateAdvisorRequest): AdvisorDto =
+        withContext(ioDispatcher) { store.createAdvisor(projectId, request) }
 
-    private suspend fun ensureSuccess(response: HttpResponse) {
-        if (response.status.isSuccess()) return
-        val statusCode = response.status.value
-        val rawBody = runCatching { response.bodyAsText() }.getOrDefault("")
-        val parsed = runCatching {
-            if (rawBody.isNotBlank()) jsonConfig.decodeFromString<ApiErrorResponse>(rawBody) else null
-        }.getOrNull()
+    override suspend fun updateAdvisor(advisorId: String, request: UpdateAdvisorRequest): AdvisorDto =
+        withContext(ioDispatcher) { store.updateAdvisor(advisorId, request) }
 
-        val message = parsed?.error?.takeIf { it.isNotBlank() } ?: when (statusCode) {
-            400 -> "Data yang dikirim tidak valid. Periksa kembali isian formulir."
-            401 -> "Sesi masuk berakhir atau kredensial tidak valid. Silakan masuk kembali."
-            403 -> "Anda tidak memiliki izin untuk mengakses data ini."
-            404 -> "Data tidak ditemukan di server."
-            409 -> "Data sudah ada sebelumnya (duplikat)."
-            429 -> "Terlalu banyak permintaan. Coba beberapa saat lagi."
-            in 500..599 -> "Server sedang mengalami gangguan ($statusCode). Coba beberapa saat lagi."
-            else -> "Permintaan gagal (kode $statusCode)."
-        }
-        throw ApiException(statusCode = statusCode, message = message, code = parsed?.code)
-    }
-
-    override suspend fun register(request: AuthRegisterRequest): AuthResponse = executeJson {
-        client.post(url("/api/auth/register")) {
-            contentType(ContentType.Application.Json)
-            setBody(request)
-        }
-    }
-
-    override suspend fun login(request: AuthLoginRequest): AuthResponse = executeJson {
-        client.post(url("/api/auth/login")) {
-            contentType(ContentType.Application.Json)
-            setBody(request)
-        }
-    }
-
-    override suspend fun me(): StudentDto = executeJson<MeResponse> {
-        client.get(url("/api/auth/me")) {
-            attachAuth()
-        }
-    }.student
-
-    override suspend fun getCurrentProject(): ProjectCurrentResponse = executeJson {
-        client.get(url("/api/projects/current")) {
-            attachAuth()
-        }
-    }
-
-    override suspend fun createProject(request: CreateProjectRequest): ThesisProjectDto = executeJson<ProjectResponse> {
-        client.post(url("/api/projects")) {
-            attachAuth()
-            contentType(ContentType.Application.Json)
-            setBody(request)
-        }
-    }.project
-
-    override suspend fun updateProject(projectId: String, request: UpdateProjectRequest): ThesisProjectDto = executeJson<ProjectResponse> {
-        client.patch(url("/api/projects/$projectId")) {
-            attachAuth()
-            contentType(ContentType.Application.Json)
-            setBody(request)
-        }
-    }.project
-
-    override suspend fun createAdvisor(projectId: String, request: CreateAdvisorRequest): AdvisorDto = executeJson<AdvisorResponse> {
-        client.post(url("/api/projects/$projectId/advisors")) {
-            attachAuth()
-            contentType(ContentType.Application.Json)
-            setBody(request)
-        }
-    }.advisor
-
-    override suspend fun updateAdvisor(advisorId: String, request: UpdateAdvisorRequest): AdvisorDto = executeJson<AdvisorResponse> {
-        client.patch(url("/api/advisors/$advisorId")) {
-            attachAuth()
-            contentType(ContentType.Application.Json)
-            setBody(request)
-        }
-    }.advisor
-
-    override suspend fun deleteAdvisor(advisorId: String) = executeUnit {
-        client.delete(url("/api/advisors/$advisorId")) {
-            attachAuth()
-        }
-    }
+    override suspend fun deleteAdvisor(advisorId: String) = withContext(ioDispatcher) { store.deleteAdvisor(advisorId) }
 
     override suspend fun getSessions(
         projectId: String,
         advisorId: String?,
         chapter: String?,
         status: String?,
-    ): List<SupervisionSessionDto> = executeJson<SessionsListResponse> {
-        client.get(url("/api/projects/$projectId/sessions")) {
-            attachAuth()
-            advisorId?.takeIf { it.isNotBlank() }?.let { parameter("advisor_id", it) }
-            chapter?.takeIf { it.isNotBlank() }?.let { parameter("chapter", it) }
-            status?.takeIf { it.isNotBlank() }?.let { parameter("status", it) }
-        }
-    }.sessions
+    ): List<SupervisionSessionDto> = withContext(ioDispatcher) {
+        store.getSessions(projectId, advisorId, chapter, status)
+    }
 
     override suspend fun createSession(projectId: String, request: CreateSessionRequest): SupervisionSessionDto =
-        executeJson<SessionResponse> {
-            client.post(url("/api/projects/$projectId/sessions")) {
-                attachAuth()
-                contentType(ContentType.Application.Json)
-                setBody(request)
-            }
-        }.session
+        withContext(ioDispatcher) {
+            store.createSession(projectId, request)
+        }
 
     override suspend fun updateSession(sessionId: String, request: UpdateSessionRequest): SupervisionSessionDto =
-        executeJson<SessionResponse> {
-            client.patch(url("/api/sessions/$sessionId")) {
-                attachAuth()
-                contentType(ContentType.Application.Json)
-                setBody(request)
-            }
-        }.session
-
-    override suspend fun deleteSession(sessionId: String) = executeUnit {
-        client.delete(url("/api/sessions/$sessionId")) {
-            attachAuth()
+        withContext(ioDispatcher) {
+            store.updateSession(sessionId, request)
         }
+
+    override suspend fun deleteSession(sessionId: String) = withContext(ioDispatcher) {
+        store.deleteSession(sessionId)
     }
 
-    override suspend fun createRevision(sessionId: String, request: CreateRevisionRequest): RevisionItemDto =
-        executeJson<RevisionResponse> {
-            client.post(url("/api/sessions/$sessionId/revisions")) {
-                attachAuth()
-                contentType(ContentType.Application.Json)
-                setBody(request)
-            }
-        }.revision
-
-    override suspend fun updateRevision(revisionId: String, request: UpdateRevisionRequest): RevisionItemDto =
-        executeJson<RevisionResponse> {
-            client.patch(url("/api/revisions/$revisionId")) {
-                attachAuth()
-                contentType(ContentType.Application.Json)
-                setBody(request)
-            }
-        }.revision
-
-    override suspend fun deleteRevision(revisionId: String) = executeUnit {
-        client.delete(url("/api/revisions/$revisionId")) {
-            attachAuth()
+    override suspend fun recordSessionDecision(sessionId: String, status: ApprovalStatus, advisorNote: String?): SupervisionSessionDto =
+        withContext(ioDispatcher) {
+            store.recordSessionDecision(sessionId, status, advisorNote)
         }
+
+    override suspend fun createRevision(sessionId: String, request: CreateRevisionRequest): RevisionItemDto = withContext(ioDispatcher) {
+        store.createRevision(sessionId, request)
     }
 
-    override suspend fun lookupJournalsByDoi(doi: String): JournalLookupResponse = executeJson {
-        client.get(url("/api/journals/lookup")) {
-            attachAuth()
-            parameter("doi", doi)
-        }
+    override suspend fun updateRevision(revisionId: String, request: UpdateRevisionRequest): RevisionItemDto = withContext(ioDispatcher) {
+        store.updateRevision(revisionId, request)
     }
 
-    override suspend fun lookupJournalsByQuery(query: String): JournalLookupResponse = executeJson {
-        client.get(url("/api/journals/lookup")) {
-            attachAuth()
-            parameter("q", query)
-        }
+    override suspend fun deleteRevision(revisionId: String) = withContext(ioDispatcher) {
+        store.deleteRevision(revisionId)
     }
 
-    override suspend fun getReferences(projectId: String): List<JournalReferenceDto> = executeJson<ReferencesListResponse> {
-        client.get(url("/api/projects/$projectId/references")) {
-            attachAuth()
-        }
-    }.references
+    override suspend fun lookupJournalsByDoi(doi: String): JournalLookupResponse = withContext(ioDispatcher) {
+        crossrefClient.lookupByDoi(doi)
+    }
+
+    override suspend fun lookupJournalsByQuery(query: String): JournalLookupResponse = withContext(ioDispatcher) {
+        crossrefClient.lookupByQuery(query)
+    }
+
+    override suspend fun getReferences(projectId: String): List<JournalReferenceDto> = withContext(ioDispatcher) {
+        store.getReferences(projectId)
+    }
 
     override suspend fun createReference(projectId: String, request: CreateReferenceRequest): JournalReferenceDto =
-        executeJson<ReferenceResponse> {
-            client.post(url("/api/projects/$projectId/references")) {
-                attachAuth()
-                contentType(ContentType.Application.Json)
-                setBody(request)
-            }
-        }.reference
-
-    override suspend fun deleteReference(referenceId: String) = executeUnit {
-        client.delete(url("/api/references/$referenceId")) {
-            attachAuth()
+        withContext(ioDispatcher) {
+            store.createReference(projectId, request)
         }
+
+    override suspend fun deleteReference(referenceId: String) = withContext(ioDispatcher) {
+        store.deleteReference(referenceId)
     }
 
     override suspend fun linkReferenceToRevision(revisionId: String, request: LinkReferenceRequest): RevisionReferenceLinkDto =
-        executeJson<ReferenceLinkResponse> {
-            client.post(url("/api/revisions/$revisionId/references")) {
-                attachAuth()
-                contentType(ContentType.Application.Json)
-                setBody(request)
-            }
-        }.link
-
-    override suspend fun unlinkReferenceFromRevision(revisionId: String, referenceId: String) = executeUnit {
-        client.delete(url("/api/revisions/$revisionId/references/$referenceId")) {
-            attachAuth()
-        }
-    }
-
-    override suspend fun createApprovalLink(sessionId: String, request: CreateApprovalLinkRequest): CreateApprovalLinkResponse =
-        executeJson {
-            client.post(url("/api/sessions/$sessionId/approval-links")) {
-                attachAuth()
-                contentType(ContentType.Application.Json)
-                setBody(request)
-            }
+        withContext(ioDispatcher) {
+            store.linkReferenceToRevision(revisionId, request)
         }
 
-    override suspend fun getApprovalLinks(sessionId: String): List<ApprovalLinkDto> = executeJson<ApprovalLinksListResponse> {
-        client.get(url("/api/sessions/$sessionId/approval-links")) {
-            attachAuth()
-        }
-    }.links
-
-    override suspend fun revokeApprovalLink(tokenId: String) = executeUnit {
-        client.delete(url("/api/approval-links/$tokenId")) {
-            attachAuth()
-        }
-    }
-
-    override suspend fun downloadExportPdf(projectId: String, advisorId: String?, from: String?, to: String?): ByteArray {
-        val response = safeRequest {
-            client.get(url("/api/projects/$projectId/export/pdf")) {
-                attachAuth()
-                advisorId?.takeIf { it.isNotBlank() }?.let { parameter("advisor_id", it) }
-                from?.takeIf { it.isNotBlank() }?.let { parameter("from", it) }
-                to?.takeIf { it.isNotBlank() }?.let { parameter("to", it) }
-            }
-        }
-        ensureSuccess(response)
-        val bytes = response.bodyAsBytes()
-        if (bytes.size < 4 || bytes.decodeToString(0, 4) != "%PDF") {
-            throw ApiException(500, "Respons server bukan dokumen PDF yang valid.")
-        }
-        return bytes
+    override suspend fun unlinkReferenceFromRevision(revisionId: String, referenceId: String) = withContext(ioDispatcher) {
+        store.unlinkReferenceFromRevision(revisionId, referenceId)
     }
 }

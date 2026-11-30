@@ -23,7 +23,6 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PersonAdd
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -53,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import com.bimbinganta.android.ui.components.ConfirmDeleteDialog
 import com.bimbinganta.android.ui.components.ErrorBanner
 import com.bimbinganta.android.ui.components.SectionHeader
-import com.bimbinganta.android.ui.components.ServerUrlDialog
 import com.bimbinganta.android.viewmodel.WorkspaceUiState
 import com.bimbinganta.shared.model.AdvisorDto
 import com.bimbinganta.shared.model.BimbinganConstants
@@ -64,15 +62,13 @@ import com.bimbinganta.shared.model.StudentDto
 fun ProjectSetupScreen(
     student: StudentDto,
     uiState: WorkspaceUiState,
-    serverUrl: String,
     isEditMode: Boolean,
     onNavigateBack: (() -> Unit)?,
     onSaveProject: (title: String, academicYear: String, chapters: List<String>) -> Unit,
     onAddAdvisor: (role: String, name: String, nidnNip: String?) -> Unit,
     onUpdateAdvisor: (advisorId: String, role: String, name: String, nidnNip: String?) -> Unit,
     onDeleteAdvisor: (advisorId: String) -> Unit,
-    onUpdateServerUrl: (String) -> Unit,
-    onLogout: () -> Unit,
+    onSwitchProfile: () -> Unit,
     onDismissError: () -> Unit,
 ) {
     var title by remember(uiState.project?.id) { mutableStateOf(uiState.project?.title ?: "") }
@@ -89,15 +85,6 @@ fun ProjectSetupScreen(
     var showAdvisorDialog by remember { mutableStateOf(false) }
     var editingAdvisor by remember { mutableStateOf<AdvisorDto?>(null) }
     var advisorToDelete by remember { mutableStateOf<AdvisorDto?>(null) }
-    var showServerDialog by remember { mutableStateOf(false) }
-
-    if (showServerDialog) {
-        ServerUrlDialog(
-            currentUrl = serverUrl,
-            onSave = onUpdateServerUrl,
-            onDismiss = { showServerDialog = false },
-        )
-    }
 
     if (showAdvisorDialog) {
         AdvisorFormDialog(
@@ -146,11 +133,8 @@ fun ProjectSetupScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showServerDialog = true }) {
-                        Icon(Icons.Outlined.Settings, contentDescription = "Pengaturan Server")
-                    }
-                    IconButton(onClick = onLogout) {
-                        Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = "Keluar")
+                    IconButton(onClick = onSwitchProfile) {
+                        Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = "Ganti Profil")
                     }
                 },
             )

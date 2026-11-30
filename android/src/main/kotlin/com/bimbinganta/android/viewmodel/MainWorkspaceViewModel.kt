@@ -32,6 +32,7 @@ import kotlinx.coroutines.launch
 data class RevisionWithSession(val revision: RevisionItemDto, val session: SupervisionSessionDto)
 
 data class WorkspaceUiState(
+    val activeStudentId: String? = null,
     val isLoading: Boolean = false,
     val isRefreshing: Boolean = false,
     val isMutating: Boolean = false,
@@ -95,22 +96,25 @@ class MainWorkspaceViewModel(private val repository: BimbinganRepository) : View
         _uiState.update { it.copy(errorMessage = null, infoMessage = null) }
     }
 
-    fun loadWorkspace(silent: Boolean = false) {
+    fun loadWorkspace(studentId: String? = _uiState.value.activeStudentId, silent: Boolean = false) {
+        val targetStudentId = studentId ?: return
         viewModelScope.launch {
             _uiState.update {
                 it.copy(
+                    activeStudentId = targetStudentId,
                     isLoading = !silent && !it.hasLoadedOnce,
                     isRefreshing = silent || it.hasLoadedOnce,
                     errorMessage = null,
                 )
             }
             try {
-                val current = repository.getCurrentProject()
+                val current = repository.getCurrentProject(targetStudentId)
                 val project = current.project
                 val sessions = if (project != null) repository.getSessions(project.id) else emptyList()
                 val refs = if (project != null) repository.getReferences(project.id) else emptyList()
                 _uiState.update {
                     it.copy(
+                        activeStudentId = targetStudentId,
                         isLoading = false,
                         isRefreshing = false,
                         hasLoadedOnce = true,
@@ -135,6 +139,7 @@ class MainWorkspaceViewModel(private val repository: BimbinganRepository) : View
     }
 
     fun saveProject(title: String, academicYear: String, chapters: List<String>, onSaved: (() -> Unit)? = null) {
+        val studentId = _uiState.value.activeStudentId ?: return
         val cleanTitle = title.trim()
         val cleanYear = academicYear.trim()
         val cleanChapters = chapters.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
@@ -154,7 +159,8 @@ class MainWorkspaceViewModel(private val repository: BimbinganRepository) : View
                 val existing = _uiState.value.project
                 if (existing == null) {
                     repository.createProject(
-                        CreateProjectRequest(
+                        studentId = studentId,
+                        request = CreateProjectRequest(
                             title = cleanTitle,
                             academicYear = cleanYear,
                             chaptersConfig = finalChapters,
@@ -170,7 +176,7 @@ class MainWorkspaceViewModel(private val repository: BimbinganRepository) : View
                         ),
                     )
                 }
-                loadWorkspace(silent = true)
+                loadWorkspace(studentId = studentId, silent = true)
                 _uiState.update {
                     it.copy(
                         isMutating = false,
@@ -191,9 +197,7 @@ class MainWorkspaceViewModel(private val repository: BimbinganRepository) : View
 
     fun addAdvisor(role: String, name: String, nidnNip: String?) {
         val projectId = _uiState.value.project?.id ?: run {
-            _uiState.update {
-                it.copy(errorMessage = "Simpan judul proyek TA terlebih dahulu sebelum menambah pembimbing.")
-            }
+            _uiState.update { it.copy(errorMessage = "Simpan judul proyek TA terlebih dahulu sebelum menambah pembimbing.") }
             return
         }
         if (name.trim().length < 2) {
@@ -397,6 +401,33 @@ class MainWorkspaceViewModel(private val repository: BimbinganRepository) : View
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(isMutating = false, errorMessage = e.message ?: "Gagal menghapus sesi bimbingan.")
+                }
+            }
+        }
+    }
+
+    fun recordSessionDecision(sessionId: String, status: ApprovalStatus, advisorNote: String? = null) {
+        if (status == ApprovalStatus.NEEDS_REVISION && advisorNote.isNullOrBlank()) {
+            _uiState.update {
+                it.copy(errorMessage = "Catatan dosen wajib diisi saat menandai Perlu Perbaikan.")
+            }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isMutating = true, errorMessage = null) }
+            try {
+                repository.recordSessionDecision(sessionId, status, advisorNote)
+                loadWorkspace(silent = true)
+                val feedback = when (status) {
+                    ApprovalStatus.APPROVED -> "Status sesi dicatat Diterima (ACC) & item Selesai disinkronkan ke Diterima."
+                    ApprovalStatus.NEEDS_REVISION -> "Catatan perbaikan dosen dicatat & item Selesai ditandai Perlu Perbaikan Ulang."
+                    ApprovalStatus.WAITING -> "Status sesi diperbarui menjadi Menunggu Konfirmasi Dosen."
+                    ApprovalStatus.DRAFT -> "Status sesi dikembalikan ke Draft Mahasiswa."
+                }
+                _uiState.update { it.copy(isMutating = false, infoMessage = feedback) }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(isMutating = false, errorMessage = e.message ?: "Gagal mencatat keputusan dosen.")
                 }
             }
         }

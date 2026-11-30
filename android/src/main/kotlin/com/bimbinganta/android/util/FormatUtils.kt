@@ -7,7 +7,10 @@ import android.content.Intent
 import android.net.Uri
 import com.bimbinganta.shared.model.BimbinganConstants
 import com.bimbinganta.shared.model.JournalAuthorDto
+import com.bimbinganta.shared.model.StudentDto
 import com.bimbinganta.shared.model.SupervisionSessionDto
+import com.bimbinganta.shared.model.ThesisProjectDto
+import com.bimbinganta.shared.util.DoiNormalizer
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -104,30 +107,56 @@ object FormatUtils {
             }
     }
 
-    fun buildFallbackWhatsappTemplate(
-        advisorName: String,
-        studentName: String,
-        studentNim: String,
-        chapterFocus: String,
-        sessionDate: String,
-        reviewUrl: String,
-        pin: String? = null,
-    ): String {
-        val greeting = if (advisorName.isNotBlank()) "Yth. $advisorName," else "Yth. Bapak/Ibu Dosen Pembimbing,"
-        val pinLine = if (!pin.isNullOrBlank()) "\nPIN Akses: $pin" else ""
+    /**
+     * Builds a polite, structured Indonesian WhatsApp summary message for a supervision session
+     * including thesis context, revision items, student progress notes, and linked DOI journals.
+     */
+    fun buildSessionSummaryWhatsappMessage(student: StudentDto, project: ThesisProjectDto?, session: SupervisionSessionDto): String {
+        val greeting = if (session.advisorName.isNotBlank()) {
+            "Yth. ${session.advisorName},"
+        } else {
+            "Yth. Bapak/Ibu Dosen Pembimbing,"
+        }
+        val thesisLine = project?.title?.takeIf { it.isNotBlank() }?.let { "Judul TA: $it\n" } ?: ""
+        val revisionsSection = if (session.revisions.isEmpty()) {
+            "Ringkasan Arahan:\n${session.summaryNotes}"
+        } else {
+            buildString {
+                appendLine("Ringkasan Progres Revisi (${session.revisions.count { it.status.isDone }}/${session.revisions.size} selesai):")
+                session.revisions.forEachIndexed { idx, rev ->
+                    appendLine("${idx + 1}. [${rev.status.label}] (${rev.chapter}) ${rev.description}")
+                    if (!rev.studentProgressNote.isNullOrBlank()) {
+                        appendLine("   Catatan perbaikan: ${rev.studentProgressNote}")
+                    }
+                    if (rev.references.isNotEmpty()) {
+                        rev.references.forEach { ref ->
+                            val doiLink = ref.doi?.let(DoiNormalizer::toUrl)?.takeIf { it.isNotEmpty() }
+                            val yearText = ref.publishedYear?.let { " ($it)" } ?: ""
+                            if (doiLink != null) {
+                                appendLine("   Rujukan: ${ref.title}$yearText — $doiLink")
+                            } else {
+                                appendLine("   Rujukan: ${ref.title}$yearText")
+                            }
+                        }
+                    }
+                }
+            }.trimEnd()
+        }
+
         return """
             $greeting
 
-            Mohon izin menyampaikan ringkasan progres revisi bimbingan Tugas Akhir atas nama $studentName (NIM: $studentNim) untuk sesi tanggal ${formatDateId(
-            sessionDate,
-        )} ($chapterFocus).
+            Mohon izin menyampaikan laporan progres revisi bimbingan Tugas Akhir:
+            Mahasiswa: ${student.fullName} (NIM: ${student.nim} — ${student.studyProgram})
+            ${thesisLine}Sesi Bimbingan: ${formatDateId(session.sessionDate)} (${session.method.label})
+            Fokus Bab: ${session.chapterFocus}
 
-            Bapak/Ibu dapat meninjau progres revisi dan memberikan konfirmasi (ACC / Minta Perbaikan) secara singkat tanpa login melalui tautan berikut:
-            $reviewUrl$pinLine
+            $revisionsSection
 
+            Mohon arahan Bapak/Ibu apakah progres revisi di atas sudah sesuai (ACC) atau masih ada bagian yang perlu diperbaiki.
             Catatan: ${BimbinganConstants.APPROVAL_DISCLAIMER}
 
-            Terima kasih atas waktu dan bimbingan Bapak/Ibu.
+            Terima kasih banyak atas waktu dan bimbingan Bapak/Ibu.
         """.trimIndent()
     }
 
@@ -142,13 +171,6 @@ object FormatUtils {
         if (start != null && target.isBefore(start)) return false
         if (end != null && target.isAfter(end)) return false
         return true
-    }
-
-    fun computeOverallCompletionPercent(sessions: List<SupervisionSessionDto>): Int {
-        val allRevisions = sessions.flatMap { it.revisions }
-        if (allRevisions.isEmpty()) return 0
-        val completed = allRevisions.count { it.status.isDone }
-        return (completed * 100) / allRevisions.size
     }
 
     fun isValidIsoDate(input: String): Boolean {
@@ -185,7 +207,7 @@ object FormatUtils {
         if (resolved != null) {
             context.startActivity(waIntent)
         } else {
-            shareText(context, text, "Bagikan Magic Link ke Dosen")
+            shareText(context, text, "Bagikan Ringkasan Bimbingan ke Dosen")
         }
     }
 

@@ -23,5 +23,4 @@ dependencyResolutionManagement {
 rootProject.name = "BimbinganTA"
 
 include(":shared")
-include(":server")
 include(":android")

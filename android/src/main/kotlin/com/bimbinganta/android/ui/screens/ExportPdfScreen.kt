@@ -181,13 +181,7 @@ fun ExportPdfScreen(
                                             result.bytes,
                                         )
                                         PdfFileExporter.sharePdf(context, file)
-                                        onShowSnackbar(
-                                            if (result.usedLocalFallback) {
-                                                "PDF dibuat lokal & siap dibagikan (${result.fileName})."
-                                            } else {
-                                                "PDF berhasil diunduh & siap dibagikan (${result.fileName})."
-                                            },
-                                        )
+                                        onShowSnackbar("PDF Kartu Kendali dibuat & siap dibagikan (${result.fileName}).")
                                     }
                                 },
                                 enabled = !exportState.isExporting && workspaceState.project != null,

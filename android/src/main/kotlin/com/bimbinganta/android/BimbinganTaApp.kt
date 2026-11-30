@@ -6,19 +6,23 @@ import androidx.lifecycle.ViewModelProvider
 import com.bimbinganta.android.data.AndroidLocalPdfGenerator
 import com.bimbinganta.android.data.BimbinganApi
 import com.bimbinganta.android.data.BimbinganRepository
+import com.bimbinganta.android.data.CrossrefDirectClient
 import com.bimbinganta.android.data.DataStoreSessionPreferences
-import com.bimbinganta.android.data.KtorBimbinganApi
+import com.bimbinganta.android.data.LocalBimbinganApi
+import com.bimbinganta.android.data.LocalBimbinganStore
 import com.bimbinganta.android.data.LocalPdfGenerator
 import com.bimbinganta.android.data.SessionPreferences
+import com.bimbinganta.android.data.SqliteBimbinganStore
 import com.bimbinganta.android.viewmodel.AuthViewModel
 import com.bimbinganta.android.viewmodel.ExportPdfViewModel
 import com.bimbinganta.android.viewmodel.JournalsViewModel
-import com.bimbinganta.android.viewmodel.MagicLinkViewModel
 import com.bimbinganta.android.viewmodel.MainWorkspaceViewModel
 
 class AppContainer(application: Application) {
     val preferences: SessionPreferences = DataStoreSessionPreferences(application)
-    val api: BimbinganApi = KtorBimbinganApi(preferences)
+    val localStore: LocalBimbinganStore = SqliteBimbinganStore(application)
+    val crossrefClient: CrossrefDirectClient = CrossrefDirectClient(localStore)
+    val api: BimbinganApi = LocalBimbinganApi(localStore, crossrefClient)
     val repository: BimbinganRepository = BimbinganRepository(api, preferences)
     val localPdfGenerator: LocalPdfGenerator = AndroidLocalPdfGenerator()
 
@@ -27,11 +31,8 @@ class AppContainer(application: Application) {
         override fun <T : ViewModel> create(modelClass: Class<T>): T = when {
             modelClass.isAssignableFrom(AuthViewModel::class.java) -> AuthViewModel(repository) as T
             modelClass.isAssignableFrom(MainWorkspaceViewModel::class.java) -> MainWorkspaceViewModel(repository) as T
-            modelClass.isAssignableFrom(MagicLinkViewModel::class.java) -> MagicLinkViewModel(repository) as T
             modelClass.isAssignableFrom(JournalsViewModel::class.java) -> JournalsViewModel(repository) as T
-            modelClass.isAssignableFrom(
-                ExportPdfViewModel::class.java,
-            ) -> ExportPdfViewModel(repository, localPdfGenerator) as T
+            modelClass.isAssignableFrom(ExportPdfViewModel::class.java) -> ExportPdfViewModel(localPdfGenerator) as T
             else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
         }
     }

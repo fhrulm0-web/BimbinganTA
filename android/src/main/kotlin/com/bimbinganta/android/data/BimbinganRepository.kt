@@ -1,13 +1,8 @@
 package com.bimbinganta.android.data
 
 import com.bimbinganta.shared.model.AdvisorDto
-import com.bimbinganta.shared.model.ApprovalLinkDto
-import com.bimbinganta.shared.model.AuthLoginRequest
-import com.bimbinganta.shared.model.AuthRegisterRequest
-import com.bimbinganta.shared.model.AuthResponse
+import com.bimbinganta.shared.model.ApprovalStatus
 import com.bimbinganta.shared.model.CreateAdvisorRequest
-import com.bimbinganta.shared.model.CreateApprovalLinkRequest
-import com.bimbinganta.shared.model.CreateApprovalLinkResponse
 import com.bimbinganta.shared.model.CreateProjectRequest
 import com.bimbinganta.shared.model.CreateReferenceRequest
 import com.bimbinganta.shared.model.CreateRevisionRequest
@@ -25,51 +20,44 @@ import com.bimbinganta.shared.model.UpdateAdvisorRequest
 import com.bimbinganta.shared.model.UpdateProjectRequest
 import com.bimbinganta.shared.model.UpdateRevisionRequest
 import com.bimbinganta.shared.model.UpdateSessionRequest
-import kotlinx.coroutines.flow.Flow
 
 class BimbinganRepository(private val api: BimbinganApi, private val preferences: SessionPreferences) {
-    val baseUrlFlow: Flow<String> = preferences.baseUrlFlow
+    suspend fun listLocalStudents(): List<StudentDto> = api.listStudents()
 
-    suspend fun getBaseUrl(): String = preferences.getBaseUrl()
-
-    suspend fun setBaseUrl(url: String) = preferences.setBaseUrl(url)
-
-    suspend fun hasToken(): Boolean = !preferences.getToken().isNullOrBlank()
-
-    suspend fun register(request: AuthRegisterRequest): AuthResponse {
-        val auth = api.register(request)
-        preferences.setToken(auth.token)
-        return auth
+    suspend fun createLocalProfile(fullName: String, nim: String, studyProgram: String, email: String? = null): StudentDto {
+        val student = api.createStudent(fullName, nim, studyProgram, email)
+        preferences.setActiveStudentId(student.id)
+        return student
     }
 
-    suspend fun login(request: AuthLoginRequest): AuthResponse {
-        val auth = api.login(request)
-        preferences.setToken(auth.token)
-        return auth
+    suspend fun selectExistingProfile(studentId: String): StudentDto? {
+        val student = api.getStudent(studentId) ?: return null
+        preferences.setActiveStudentId(student.id)
+        return student
+    }
+
+    suspend fun seedDemoProfile(): StudentDto {
+        val demoStudent = api.seedDemoData()
+        preferences.setActiveStudentId(demoStudent.id)
+        return demoStudent
     }
 
     suspend fun restoreSession(): StudentDto? {
-        val token = preferences.getToken()
-        if (token.isNullOrBlank()) return null
-        return try {
-            api.me()
-        } catch (e: ApiException) {
-            if (e.statusCode == 401) {
-                preferences.clearSession()
-                null
-            } else {
-                throw e
-            }
+        val activeId = preferences.getActiveStudentId() ?: return null
+        val student = api.getStudent(activeId)
+        if (student == null) {
+            preferences.clearSession()
         }
+        return student
     }
 
-    suspend fun logout() {
+    suspend fun switchProfile() {
         preferences.clearSession()
     }
 
-    suspend fun getCurrentProject(): ProjectCurrentResponse = api.getCurrentProject()
+    suspend fun getCurrentProject(studentId: String): ProjectCurrentResponse = api.getCurrentProject(studentId)
 
-    suspend fun createProject(request: CreateProjectRequest): ThesisProjectDto = api.createProject(request)
+    suspend fun createProject(studentId: String, request: CreateProjectRequest): ThesisProjectDto = api.createProject(studentId, request)
 
     suspend fun updateProject(projectId: String, request: UpdateProjectRequest): ThesisProjectDto = api.updateProject(projectId, request)
 
@@ -94,6 +82,9 @@ class BimbinganRepository(private val api: BimbinganApi, private val preferences
 
     suspend fun deleteSession(sessionId: String) = api.deleteSession(sessionId)
 
+    suspend fun recordSessionDecision(sessionId: String, status: ApprovalStatus, advisorNote: String? = null): SupervisionSessionDto =
+        api.recordSessionDecision(sessionId, status, advisorNote)
+
     suspend fun createRevision(sessionId: String, request: CreateRevisionRequest): RevisionItemDto = api.createRevision(sessionId, request)
 
     suspend fun updateRevision(revisionId: String, request: UpdateRevisionRequest): RevisionItemDto =
@@ -117,14 +108,4 @@ class BimbinganRepository(private val api: BimbinganApi, private val preferences
 
     suspend fun unlinkReferenceFromRevision(revisionId: String, referenceId: String) =
         api.unlinkReferenceFromRevision(revisionId, referenceId)
-
-    suspend fun createApprovalLink(sessionId: String, request: CreateApprovalLinkRequest): CreateApprovalLinkResponse =
-        api.createApprovalLink(sessionId, request)
-
-    suspend fun getApprovalLinks(sessionId: String): List<ApprovalLinkDto> = api.getApprovalLinks(sessionId)
-
-    suspend fun revokeApprovalLink(tokenId: String) = api.revokeApprovalLink(tokenId)
-
-    suspend fun downloadExportPdf(projectId: String, advisorId: String? = null, from: String? = null, to: String? = null): ByteArray =
-        api.downloadExportPdf(projectId, advisorId, from, to)
 }

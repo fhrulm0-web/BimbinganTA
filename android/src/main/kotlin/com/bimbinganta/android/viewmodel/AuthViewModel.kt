@@ -3,8 +3,6 @@ package com.bimbinganta.android.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bimbinganta.android.data.BimbinganRepository
-import com.bimbinganta.shared.model.AuthLoginRequest
-import com.bimbinganta.shared.model.AuthRegisterRequest
 import com.bimbinganta.shared.model.StudentDto
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,9 +13,8 @@ import kotlinx.coroutines.launch
 data class AuthUiState(
     val isCheckingSession: Boolean = true,
     val isSubmitting: Boolean = false,
-    val isRegisterMode: Boolean = false,
     val student: StudentDto? = null,
-    val serverUrl: String = "",
+    val existingProfiles: List<StudentDto> = emptyList(),
     val errorMessage: String? = null,
 )
 
@@ -27,10 +24,6 @@ class AuthViewModel(private val repository: BimbinganRepository) : ViewModel() {
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
     init {
-        viewModelScope.launch {
-            val url = repository.getBaseUrl()
-            _uiState.update { it.copy(serverUrl = url) }
-        }
         restoreSession()
     }
 
@@ -38,105 +31,65 @@ class AuthViewModel(private val repository: BimbinganRepository) : ViewModel() {
         viewModelScope.launch {
             _uiState.update { it.copy(isCheckingSession = true, errorMessage = null) }
             try {
-                val student = repository.restoreSession()
-                _uiState.update { it.copy(isCheckingSession = false, student = student) }
+                val profiles = repository.listLocalStudents()
+                val active = repository.restoreSession()
+                _uiState.update {
+                    it.copy(
+                        isCheckingSession = false,
+                        student = active,
+                        existingProfiles = profiles,
+                    )
+                }
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
                         isCheckingSession = false,
                         student = null,
-                        errorMessage = e.message ?: "Gagal memeriksa sesi masuk.",
+                        errorMessage = e.message ?: "Gagal memuat profil lokal.",
                     )
                 }
             }
         }
-    }
-
-    fun toggleMode(registerMode: Boolean) {
-        _uiState.update { it.copy(isRegisterMode = registerMode, errorMessage = null) }
     }
 
     fun clearError() {
         _uiState.update { it.copy(errorMessage = null) }
     }
 
-    fun updateServerUrl(newUrl: String) {
-        viewModelScope.launch {
-            repository.setBaseUrl(newUrl)
-            val saved = repository.getBaseUrl()
-            _uiState.update { it.copy(serverUrl = saved, errorMessage = null) }
-        }
-    }
-
-    fun login(email: String, password: String) {
-        val cleanEmail = email.trim()
-        if (cleanEmail.isEmpty() || !cleanEmail.contains("@")) {
-            _uiState.update { it.copy(errorMessage = "Masukkan alamat email mahasiswa yang valid.") }
-            return
-        }
-        if (password.length < 6) {
-            _uiState.update { it.copy(errorMessage = "Kata sandi minimal 6 karakter.") }
-            return
-        }
-        viewModelScope.launch {
-            _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
-            try {
-                val res = repository.login(AuthLoginRequest(email = cleanEmail, password = password))
-                _uiState.update {
-                    it.copy(
-                        isSubmitting = false,
-                        student = res.student,
-                        errorMessage = null,
-                    )
-                }
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(
-                        isSubmitting = false,
-                        errorMessage = e.message ?: "Gagal masuk. Periksa email dan kata sandi Anda.",
-                    )
-                }
-            }
-        }
-    }
-
-    fun register(fullName: String, nim: String, studyProgram: String, email: String, password: String) {
+    fun createProfile(fullName: String, nim: String, studyProgram: String, email: String = "") {
         if (fullName.trim().length < 2) {
             _uiState.update { it.copy(errorMessage = "Nama lengkap mahasiswa wajib diisi.") }
             return
         }
         if (nim.trim().length < 4) {
-            _uiState.update { it.copy(errorMessage = "NIM mahasiswa wajib diisi dengan benar.") }
+            _uiState.update { it.copy(errorMessage = "NIM mahasiswa minimal 4 karakter.") }
             return
         }
         if (studyProgram.trim().length < 2) {
-            _uiState.update { it.copy(errorMessage = "Program studi/fakultas wajib diisi.") }
+            _uiState.update { it.copy(errorMessage = "Program studi / fakultas wajib diisi.") }
             return
         }
-        if (email.trim().isEmpty() || !email.contains("@")) {
-            _uiState.update { it.copy(errorMessage = "Masukkan alamat email yang valid.") }
+        val cleanEmail = email.trim()
+        if (cleanEmail.isNotEmpty() && !cleanEmail.contains("@")) {
+            _uiState.update { it.copy(errorMessage = "Format email opsional tidak valid.") }
             return
         }
-        if (password.length < 6) {
-            _uiState.update { it.copy(errorMessage = "Kata sandi minimal 6 karakter.") }
-            return
-        }
+
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
             try {
-                val res = repository.register(
-                    AuthRegisterRequest(
-                        email = email.trim(),
-                        password = password,
-                        fullName = fullName.trim(),
-                        nim = nim.trim(),
-                        studyProgram = studyProgram.trim(),
-                    ),
+                val created = repository.createLocalProfile(
+                    fullName = fullName.trim(),
+                    nim = nim.trim(),
+                    studyProgram = studyProgram.trim(),
+                    email = cleanEmail.ifEmpty { null },
                 )
+                val profiles = repository.listLocalStudents()
                 _uiState.update {
                     it.copy(
                         isSubmitting = false,
-                        student = res.student,
+                        student = created,
+                        existingProfiles = profiles,
                         errorMessage = null,
                     )
                 }
@@ -144,20 +97,69 @@ class AuthViewModel(private val repository: BimbinganRepository) : ViewModel() {
                 _uiState.update {
                     it.copy(
                         isSubmitting = false,
-                        errorMessage = e.message ?: "Gagal mendaftarkan akun mahasiswa.",
+                        errorMessage = e.message ?: "Gagal menyimpan profil mahasiswa lokal.",
                     )
                 }
             }
         }
     }
 
-    fun logout() {
+    fun selectProfile(studentId: String) {
         viewModelScope.launch {
-            repository.logout()
+            _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
+            try {
+                val selected = repository.selectExistingProfile(studentId)
+                _uiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        student = selected,
+                        errorMessage = if (selected == null) "Profil lokal tidak ditemukan." else null,
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        errorMessage = e.message ?: "Gagal membuka profil mahasiswa.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun seedDemoData() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
+            try {
+                val demoStudent = repository.seedDemoProfile()
+                val profiles = repository.listLocalStudents()
+                _uiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        student = demoStudent,
+                        existingProfiles = profiles,
+                        errorMessage = null,
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        errorMessage = e.message ?: "Gagal membuat data contoh (demo).",
+                    )
+                }
+            }
+        }
+    }
+
+    fun switchProfile() {
+        viewModelScope.launch {
+            repository.switchProfile()
+            val profiles = repository.listLocalStudents()
             _uiState.update {
                 it.copy(
                     student = null,
-                    isRegisterMode = false,
+                    existingProfiles = profiles,
                     errorMessage = null,
                 )
             }

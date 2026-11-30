@@ -22,11 +22,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -73,8 +73,8 @@ import com.bimbinganta.android.ui.theme.AcademicEmeraldContainer
 import com.bimbinganta.android.ui.theme.AcademicRose
 import com.bimbinganta.android.ui.theme.AcademicRoseContainer
 import com.bimbinganta.android.util.FormatUtils
-import com.bimbinganta.android.viewmodel.MagicLinkUiState
 import com.bimbinganta.android.viewmodel.WorkspaceUiState
+import com.bimbinganta.shared.model.ApprovalStatus
 import com.bimbinganta.shared.model.ReviewDecision
 import com.bimbinganta.shared.model.RevisionItemDto
 import com.bimbinganta.shared.model.RevisionPriority
@@ -89,7 +89,6 @@ fun SessionDetailScreen(
     student: StudentDto,
     session: SupervisionSessionDto?,
     workspaceState: WorkspaceUiState,
-    magicLinkState: MagicLinkUiState,
     onNavigateBack: () -> Unit,
     onUpdateSession: (
         sessionId: String,
@@ -100,6 +99,7 @@ fun SessionDetailScreen(
         summaryNotes: String,
     ) -> Unit,
     onDeleteSession: (String) -> Unit,
+    onRecordDecision: (sessionId: String, status: ApprovalStatus, advisorNote: String?) -> Unit,
     onCreateRevision: (
         sessionId: String,
         chapter: String,
@@ -120,12 +120,6 @@ fun SessionDetailScreen(
     onLinkReference: (revisionId: String, referenceId: String) -> Unit,
     onUnlinkReference: (revisionId: String, referenceId: String) -> Unit,
     onOpenJournalsTab: () -> Unit,
-    onLoadMagicLinks: (String) -> Unit,
-    onSelectExpiryDays: (Int) -> Unit,
-    onUpdatePin: (String) -> Unit,
-    onCreateMagicLink: (String) -> Unit,
-    onRevokeMagicLink: (sessionId: String, tokenId: String) -> Unit,
-    onDismissMagicLinkMessages: () -> Unit,
     onShowSnackbar: (String) -> Unit,
 ) {
     if (session == null) {
@@ -159,7 +153,7 @@ fun SessionDetailScreen(
     var editingRevision by remember { mutableStateOf<RevisionItemDto?>(null) }
     var revisionToDelete by remember { mutableStateOf<RevisionItemDto?>(null) }
     var revisionForRefPicker by remember { mutableStateOf<RevisionItemDto?>(null) }
-    var showMagicLinkSheet by remember { mutableStateOf(false) }
+    var showConfirmationSheet by remember { mutableStateOf(false) }
 
     if (showEditSessionDialog) {
         SessionFormDialog(
@@ -177,7 +171,7 @@ fun SessionDetailScreen(
     if (showDeleteSessionDialog) {
         ConfirmDeleteDialog(
             title = "Hapus Sesi Bimbingan?",
-            message = "Semua item revisi dan tautan Magic Link pada sesi ini juga akan terhapus.",
+            message = "Semua item revisi pada sesi ini juga akan terhapus dari perangkat.",
             onConfirm = {
                 showDeleteSessionDialog = false
                 onDeleteSession(session.id)
@@ -235,18 +229,15 @@ fun SessionDetailScreen(
         )
     }
 
-    if (showMagicLinkSheet) {
-        MagicLinkSheet(
+    if (showConfirmationSheet) {
+        AdvisorConfirmationSheet(
             student = student,
+            project = workspaceState.project,
             session = session,
-            uiState = magicLinkState,
-            onSelectExpiryDays = onSelectExpiryDays,
-            onUpdatePin = onUpdatePin,
-            onCreateLink = { onCreateMagicLink(session.id) },
-            onRevokeLink = { tokenId -> onRevokeMagicLink(session.id, tokenId) },
-            onDismissMessages = onDismissMagicLinkMessages,
+            isMutating = workspaceState.isMutating,
+            onRecordDecision = { status, note -> onRecordDecision(session.id, status, note) },
             onShowSnackbar = onShowSnackbar,
-            onDismiss = { showMagicLinkSheet = false },
+            onDismiss = { showConfirmationSheet = false },
         )
     }
 
@@ -325,20 +316,14 @@ fun SessionDetailScreen(
                 }
             }
 
-            // Keputusan Dosen Terbaru (jika ada)
+            // Keputusan Dosen Terbaru (jika sudah dicatat)
             session.latestApproval?.let { log ->
                 item {
                     val isAcc = log.decision == ReviewDecision.ACC
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
-                        color = if (isAcc) {
-                            AcademicEmeraldContainer.copy(
-                                alpha = 0.7f,
-                            )
-                        } else {
-                            AcademicRoseContainer.copy(alpha = 0.7f)
-                        },
+                        color = if (isAcc) AcademicEmeraldContainer.copy(alpha = 0.7f) else AcademicRoseContainer.copy(alpha = 0.7f),
                         border = BorderStroke(
                             1.dp,
                             if (isAcc) AcademicEmerald.copy(alpha = 0.4f) else AcademicRose.copy(alpha = 0.4f),
@@ -349,7 +334,7 @@ fun SessionDetailScreen(
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Text(
-                                text = "Respon Dosen Terbaru: ${log.decision.label}",
+                                text = "Keputusan Dosen Tercatat: ${log.decision.label}",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = if (isAcc) AcademicEmerald else AcademicRose,
                             )
@@ -359,17 +344,19 @@ fun SessionDetailScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                             }
-                            Text(
-                                text = "Tercatat pada ${FormatUtils.formatDateTimeId(log.decidedAt)}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            if (log.decidedAt.isNotBlank()) {
+                                Text(
+                                    text = "Dicatat pada ${FormatUtils.formatDateTimeId(log.decidedAt)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            // CTA Magic Link Konfirmasi Dosen
+            // CTA Bagikan ke WhatsApp & Catat Keputusan Dosen
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -388,33 +375,30 @@ fun SessionDetailScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.AutoAwesome,
+                                imageVector = Icons.Outlined.CheckCircle,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                             )
                             Text(
-                                text = "Magic Link Konfirmasi Dosen",
+                                text = "Bagikan ke WhatsApp & Konfirmasi Dosen",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                             )
                         }
                         Text(
-                            text = "Bagikan tautan review singkat tanpa login kepada ${session.advisorName} " +
-                                "untuk meminta ACC progres atau catatan perbaikan.",
+                            text = "Kirim ringkasan progres revisi dan tautan jurnal DOI ke ${session.advisorName} " +
+                                "lewat WhatsApp, lalu catat keputusan ACC atau catatan perbaikan langsung di aplikasi.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
                         )
                         Button(
-                            onClick = {
-                                onLoadMagicLinks(session.id)
-                                showMagicLinkSheet = true
-                            },
+                            onClick = { showConfirmationSheet = true },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
                         ) {
-                            Icon(Icons.Outlined.Link, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.size(8.dp))
-                            Text("Kelola & Bagikan Magic Link")
+                            Text("Bagikan WhatsApp / Catat ACC Dosen")
                         }
                     }
                 }
@@ -440,8 +424,8 @@ fun SessionDetailScreen(
                     EmptyStateCard(
                         icon = Icons.Outlined.TaskAlt,
                         title = "Belum Ada Item Revisi",
-                        description = "Tambahkan poin revisi spesifik dari sesi ini agar progres pengerjaan " +
-                            "mudah dipantau dan direview dosen.",
+                        description = "Tambahkan poin revisi spesifik dari sesi ini agar progres " +
+                            "pengerjaan mudah dipantau dan dilaporkan ke dosen.",
                         actionLabel = "Tambah Item Revisi",
                         onActionClick = {
                             editingRevision = null
@@ -513,11 +497,7 @@ fun RevisionItemCard(
                         Icon(Icons.Outlined.Edit, contentDescription = "Edit revisi", modifier = Modifier.size(18.dp))
                     }
                     IconButton(onClick = onDelete, modifier = Modifier.size(34.dp)) {
-                        Icon(
-                            Icons.Outlined.DeleteOutline,
-                            contentDescription = "Hapus revisi",
-                            modifier = Modifier.size(18.dp),
-                        )
+                        Icon(Icons.Outlined.DeleteOutline, contentDescription = "Hapus revisi", modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -612,9 +592,7 @@ fun RevisionItemCard(
                                 },
                                 label = {
                                     Text(
-                                        text = "${ref.title.take(
-                                            36,
-                                        )}${if (ref.title.length > 36) "…" else ""}${ref.publishedYear?.let {
+                                        text = "${ref.title.take(36)}${if (ref.title.length > 36) "…" else ""}${ref.publishedYear?.let {
                                             " ($it)"
                                         } ?: ""}",
                                         maxLines = 1,

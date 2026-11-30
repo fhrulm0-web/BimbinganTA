@@ -44,7 +44,6 @@ import com.bimbinganta.android.ui.screens.SessionsScreen
 import com.bimbinganta.android.viewmodel.AuthViewModel
 import com.bimbinganta.android.viewmodel.ExportPdfViewModel
 import com.bimbinganta.android.viewmodel.JournalsViewModel
-import com.bimbinganta.android.viewmodel.MagicLinkViewModel
 import com.bimbinganta.android.viewmodel.MainWorkspaceViewModel
 import kotlinx.coroutines.launch
 
@@ -74,13 +73,11 @@ private val BOTTOM_TABS = listOf(
 fun BimbinganAppRoot(
     authViewModel: AuthViewModel,
     workspaceViewModel: MainWorkspaceViewModel,
-    magicLinkViewModel: MagicLinkViewModel,
     journalsViewModel: JournalsViewModel,
     exportPdfViewModel: ExportPdfViewModel,
 ) {
     val authState by authViewModel.uiState.collectAsStateWithLifecycle()
     val workspaceState by workspaceViewModel.uiState.collectAsStateWithLifecycle()
-    val magicLinkState by magicLinkViewModel.uiState.collectAsStateWithLifecycle()
     val journalsState by journalsViewModel.uiState.collectAsStateWithLifecycle()
     val exportState by exportPdfViewModel.uiState.collectAsStateWithLifecycle()
 
@@ -93,10 +90,11 @@ fun BimbinganAppRoot(
         }
     }
 
-    // Load workspace automatically when student logs in
+    // Load local SQLite workspace whenever active local profile changes
     LaunchedEffect(authState.student?.id) {
-        if (authState.student != null) {
-            workspaceViewModel.loadWorkspace()
+        val activeStudent = authState.student
+        if (activeStudent != null) {
+            workspaceViewModel.loadWorkspace(studentId = activeStudent.id)
         } else {
             workspaceViewModel.reset()
         }
@@ -109,7 +107,6 @@ fun BimbinganAppRoot(
         }
     }
 
-    // Propagate info messages to Snackbar
     LaunchedEffect(workspaceState.infoMessage) {
         workspaceState.infoMessage?.let {
             snackbarHostState.showSnackbar(it)
@@ -122,12 +119,6 @@ fun BimbinganAppRoot(
             journalsViewModel.clearMessages()
         }
     }
-    LaunchedEffect(magicLinkState.infoMessage) {
-        magicLinkState.infoMessage?.let {
-            snackbarHostState.showSnackbar(it)
-            magicLinkViewModel.clearMessages()
-        }
-    }
 
     if (authState.isCheckingSession) {
         LoadingView(message = "Menyiapkan ruang kerja BimbinganTA...")
@@ -138,10 +129,9 @@ fun BimbinganAppRoot(
     if (student == null) {
         AuthScreen(
             uiState = authState,
-            onToggleMode = authViewModel::toggleMode,
-            onLogin = authViewModel::login,
-            onRegister = authViewModel::register,
-            onUpdateServerUrl = authViewModel::updateServerUrl,
+            onCreateProfile = authViewModel::createProfile,
+            onSelectProfile = authViewModel::selectProfile,
+            onSeedDemoData = authViewModel::seedDemoData,
             onDismissError = authViewModel::clearError,
         )
         return
@@ -159,7 +149,6 @@ fun BimbinganAppRoot(
                 ProjectSetupScreen(
                     student = student,
                     uiState = workspaceState,
-                    serverUrl = authState.serverUrl,
                     isEditMode = false,
                     onNavigateBack = null,
                     onSaveProject = { title, year, chapters ->
@@ -168,8 +157,7 @@ fun BimbinganAppRoot(
                     onAddAdvisor = workspaceViewModel::addAdvisor,
                     onUpdateAdvisor = workspaceViewModel::updateAdvisor,
                     onDeleteAdvisor = workspaceViewModel::deleteAdvisor,
-                    onUpdateServerUrl = authViewModel::updateServerUrl,
-                    onLogout = authViewModel::logout,
+                    onSwitchProfile = authViewModel::switchProfile,
                     onDismissError = workspaceViewModel::clearMessages,
                 )
             }
@@ -261,17 +249,14 @@ fun BimbinganAppRoot(
                     student = student,
                     session = session,
                     workspaceState = workspaceState,
-                    magicLinkState = magicLinkState,
-                    onNavigateBack = {
-                        magicLinkViewModel.clearGenerated()
-                        navController.popBackStack()
-                    },
+                    onNavigateBack = { navController.popBackStack() },
                     onUpdateSession = workspaceViewModel::updateSession,
                     onDeleteSession = { id ->
                         workspaceViewModel.deleteSession(id) {
                             navController.popBackStack()
                         }
                     },
+                    onRecordDecision = workspaceViewModel::recordSessionDecision,
                     onCreateRevision = workspaceViewModel::createRevision,
                     onUpdateRevision = workspaceViewModel::updateRevision,
                     onDeleteRevision = workspaceViewModel::deleteRevision,
@@ -280,20 +265,6 @@ fun BimbinganAppRoot(
                     },
                     onUnlinkReference = workspaceViewModel::unlinkReferenceFromRevision,
                     onOpenJournalsTab = { navigateToTab(BimbinganRoutes.JOURNALS) },
-                    onLoadMagicLinks = magicLinkViewModel::loadLinks,
-                    onSelectExpiryDays = magicLinkViewModel::selectExpiryDays,
-                    onUpdatePin = magicLinkViewModel::updatePinInput,
-                    onCreateMagicLink = { id ->
-                        magicLinkViewModel.createLink(id) {
-                            workspaceViewModel.loadWorkspace(silent = true)
-                        }
-                    },
-                    onRevokeMagicLink = { sId, tokenId ->
-                        magicLinkViewModel.revokeLink(sId, tokenId) {
-                            workspaceViewModel.loadWorkspace(silent = true)
-                        }
-                    },
-                    onDismissMagicLinkMessages = magicLinkViewModel::clearMessages,
                     onShowSnackbar = ::showSnackbar,
                 )
             }
@@ -393,7 +364,6 @@ fun BimbinganAppRoot(
                 ProjectSetupScreen(
                     student = student,
                     uiState = workspaceState,
-                    serverUrl = authState.serverUrl,
                     isEditMode = true,
                     onNavigateBack = { navController.popBackStack() },
                     onSaveProject = { title, year, chapters ->
@@ -402,8 +372,7 @@ fun BimbinganAppRoot(
                     onAddAdvisor = workspaceViewModel::addAdvisor,
                     onUpdateAdvisor = workspaceViewModel::updateAdvisor,
                     onDeleteAdvisor = workspaceViewModel::deleteAdvisor,
-                    onUpdateServerUrl = authViewModel::updateServerUrl,
-                    onLogout = authViewModel::logout,
+                    onSwitchProfile = authViewModel::switchProfile,
                     onDismissError = workspaceViewModel::clearMessages,
                 )
             }
