@@ -1,0 +1,47 @@
+# Gradle & Kotlin
+.gradle/
+.kotlin/
+build/
+**/build/
+gradle/gradle-daemon-jvm.properties
+
+# Android Studio / IntelliJ IDEA
+.idea/
+*.iml
+*.ipr
+*.iws
+captures/
+.cxx/
+.externalNativeBuild/
+local.properties
+
+# Android Artifacts & Signing
+*.apk
+*.aab
+*.ap_
+*.dex
+*.keystore
+*.jks
+*.hprof
+
+# SQLite & Local Data
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Environment & Secrets
+.env
+.env.*
+
+# Logs & OS Files
+*.log
+.DS_Store
+Thumbs.db
+*~
+
+# Local AI Agent Skills
+.agents/
+skills-lock.json
