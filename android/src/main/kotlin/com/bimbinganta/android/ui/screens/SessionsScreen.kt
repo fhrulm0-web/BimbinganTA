@@ -1,15 +1,14 @@
 package com.bimbinganta.android.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,16 +17,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.CheckCircleOutline
 import androidx.compose.material.icons.outlined.EditCalendar
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FilterAltOff
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
@@ -35,6 +35,7 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,7 +43,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,14 +50,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.bimbinganta.android.ui.components.ApprovalStatusBadge
-import com.bimbinganta.android.ui.components.ChapterTag
+import com.bimbinganta.android.ui.components.BimbinganTopBar
+import com.bimbinganta.android.ui.components.CompactDropdownFilter
 import com.bimbinganta.android.ui.components.EmptyStateCard
 import com.bimbinganta.android.ui.components.ErrorBanner
-import com.bimbinganta.android.ui.components.MethodBadge
+import com.bimbinganta.android.ui.components.FilterChipStrip
+import com.bimbinganta.android.ui.components.StatusDotLabel
+import com.bimbinganta.android.ui.components.approvalDotColor
+import com.bimbinganta.android.ui.theme.tabularNumbers
 import com.bimbinganta.android.util.FormatUtils
 import com.bimbinganta.android.viewmodel.WorkspaceUiState
 import com.bimbinganta.shared.model.AdvisorDto
@@ -65,7 +67,6 @@ import com.bimbinganta.shared.model.ApprovalStatus
 import com.bimbinganta.shared.model.SessionMethod
 import com.bimbinganta.shared.model.SupervisionSessionDto
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SessionsScreen(
     uiState: WorkspaceUiState,
@@ -87,6 +88,9 @@ fun SessionsScreen(
     onDismissError: () -> Unit,
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
+    var advisorMenuExpanded by remember { mutableStateOf(false) }
+    var statusMenuExpanded by remember { mutableStateOf(false) }
+    var chapterMenuExpanded by remember { mutableStateOf(false) }
 
     if (openCreateDialogImmediately && !showCreateDialog) {
         showCreateDialog = true
@@ -114,10 +118,17 @@ fun SessionsScreen(
         uiState.sessionFilterChapter != null ||
         uiState.sessionFilterStatus != null
 
+    val selectedAdvisorName = uiState.advisors
+        .firstOrNull { it.id == uiState.sessionFilterAdvisorId }
+        ?.name ?: "Pembimbing"
+    val selectedStatusLabel = uiState.sessionFilterStatus?.label ?: "Status"
+    val selectedChapterLabel = uiState.sessionFilterChapter ?: "Bab"
+
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = { Text("Sesi Bimbingan") },
+            BimbinganTopBar(
+                title = "Sesi Bimbingan",
                 actions = {
                     if (hasActiveFilter) {
                         IconButton(onClick = onClearFilters) {
@@ -130,6 +141,9 @@ fun SessionsScreen(
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { showCreateDialog = true },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                shape = MaterialTheme.shapes.extraLarge,
                 icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
                 text = { Text("Catat Sesi") },
             )
@@ -140,111 +154,115 @@ fun SessionsScreen(
                 .fillMaxSize()
                 .padding(padding),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (!uiState.errorMessage.isNullOrBlank()) {
-                item { ErrorBanner(message = uiState.errorMessage, onDismiss = onDismissError) }
+                item {
+                    ErrorBanner(message = uiState.errorMessage, onDismiss = onDismissError)
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
             }
 
-            // Filter Pembimbing
+            // 1-Row Compact Filter Bar
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Filter Pembimbing",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        FilterChip(
-                            selected = uiState.sessionFilterAdvisorId == null,
-                            onClick = { onFilterAdvisor(null) },
-                            label = { Text("Semua") },
+                FilterChipStrip(modifier = Modifier.padding(bottom = 8.dp)) {
+                    Box {
+                        CompactDropdownFilter(
+                            selectedLabel = selectedAdvisorName,
+                            isActive = uiState.sessionFilterAdvisorId != null,
+                            onClick = { advisorMenuExpanded = true },
                         )
-                        uiState.advisors.forEach { advisor ->
-                            FilterChip(
-                                selected = uiState.sessionFilterAdvisorId == advisor.id,
+                        DropdownMenu(
+                            expanded = advisorMenuExpanded,
+                            onDismissRequest = { advisorMenuExpanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Semua Pembimbing") },
                                 onClick = {
-                                    onFilterAdvisor(
-                                        if (uiState.sessionFilterAdvisorId == advisor.id) null else advisor.id,
-                                    )
+                                    onFilterAdvisor(null)
+                                    advisorMenuExpanded = false
                                 },
-                                label = { Text("${advisor.role} • ${advisor.name}") },
                             )
+                            uiState.advisors.forEach { advisor ->
+                                DropdownMenuItem(
+                                    text = { Text("${advisor.role} · ${advisor.name}") },
+                                    onClick = {
+                                        onFilterAdvisor(advisor.id)
+                                        advisorMenuExpanded = false
+                                    },
+                                )
+                            }
                         }
                     }
 
-                    Text(
-                        text = "Filter Status Konfirmasi",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        FilterChip(
-                            selected = uiState.sessionFilterStatus == null,
-                            onClick = { onFilterStatus(null) },
-                            label = { Text("Semua Status") },
+                    Box {
+                        CompactDropdownFilter(
+                            selectedLabel = selectedStatusLabel,
+                            isActive = uiState.sessionFilterStatus != null,
+                            onClick = { statusMenuExpanded = true },
                         )
-                        ApprovalStatus.entries.forEach { status ->
-                            FilterChip(
-                                selected = uiState.sessionFilterStatus == status,
+                        DropdownMenu(
+                            expanded = statusMenuExpanded,
+                            onDismissRequest = { statusMenuExpanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Semua Status") },
                                 onClick = {
-                                    onFilterStatus(if (uiState.sessionFilterStatus == status) null else status)
+                                    onFilterStatus(null)
+                                    statusMenuExpanded = false
                                 },
-                                label = { Text(status.label) },
                             )
+                            ApprovalStatus.entries.forEach { status ->
+                                DropdownMenuItem(
+                                    text = { Text(status.label) },
+                                    onClick = {
+                                        onFilterStatus(status)
+                                        statusMenuExpanded = false
+                                    },
+                                )
+                            }
                         }
                     }
 
-                    Text(
-                        text = "Filter Bab",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        FilterChip(
-                            selected = uiState.sessionFilterChapter == null,
-                            onClick = { onFilterChapter(null) },
-                            label = { Text("Semua Bab") },
+                    Box {
+                        CompactDropdownFilter(
+                            selectedLabel = selectedChapterLabel,
+                            isActive = uiState.sessionFilterChapter != null,
+                            onClick = { chapterMenuExpanded = true },
                         )
-                        uiState.chapters.forEach { ch ->
-                            FilterChip(
-                                selected = uiState.sessionFilterChapter == ch,
+                        DropdownMenu(
+                            expanded = chapterMenuExpanded,
+                            onDismissRequest = { chapterMenuExpanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Semua Bab") },
                                 onClick = {
-                                    onFilterChapter(if (uiState.sessionFilterChapter == ch) null else ch)
+                                    onFilterChapter(null)
+                                    chapterMenuExpanded = false
                                 },
-                                label = { Text(ch) },
                             )
+                            uiState.chapters.forEach { chapter ->
+                                DropdownMenuItem(
+                                    text = { Text(chapter) },
+                                    onClick = {
+                                        onFilterChapter(chapter)
+                                        chapterMenuExpanded = false
+                                    },
+                                )
+                            }
                         }
                     }
                 }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
 
             if (uiState.filteredSessions.isEmpty()) {
                 item {
+                    Spacer(modifier = Modifier.height(16.dp))
                     EmptyStateCard(
                         icon = Icons.Outlined.EditCalendar,
-                        title = if (hasActiveFilter) "Tidak Ada Sesi Sesuai Filter" else "Belum Ada Catatan Sesi",
-                        description = if (hasActiveFilter) {
-                            "Coba ubah atau reset filter pembimbing, bab, atau status konfirmasi."
-                        } else {
-                            "Catat setiap sesi bimbingan dengan Pembimbing 1 atau Pembimbing 2 agar arahan revisi tersimpan rapi."
-                        },
-                        actionLabel = if (hasActiveFilter) "Reset Filter" else "Catat Sesi Bimbingan",
+                        title = if (hasActiveFilter) "Tidak ada sesi sesuai filter" else "Belum ada catatan sesi",
+                        description = "",
+                        actionLabel = if (hasActiveFilter) "Reset Filter" else "Catat Sesi",
                         onActionClick = {
                             if (hasActiveFilter) onClearFilters() else showCreateDialog = true
                         },
@@ -254,75 +272,84 @@ fun SessionsScreen(
                 items(uiState.filteredSessions, key = { it.id }) { session ->
                     val doneCount = session.revisions.count { it.status.isDone }
                     val totalCount = session.revisions.size
-                    Card(
+                    val dotColor = approvalDotColor(session.approvalStatus)
+
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onSessionClick(session.id) },
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            .clickable { onSessionClick(session.id) }
+                            .padding(vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = FormatUtils.formatDateId(session.sessionDate),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                                ApprovalStatusBadge(session.approvalStatus)
-                            }
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                ChapterTag(session.chapterFocus)
-                                MethodBadge(session.method)
-                            }
                             Text(
-                                text = "${session.advisorRole.ifBlank { "Pembimbing" }}: ${session.advisorName}",
-                                style = MaterialTheme.typography.titleSmall,
-                            )
-                            Text(
-                                text = session.summaryNotes,
-                                style = MaterialTheme.typography.bodySmall,
+                                text = "${FormatUtils.formatDateId(
+                                    session.sessionDate,
+                                    shortMonth = true,
+                                )} · ${session.chapterFocus} · ${session.method.label}",
+                                style = MaterialTheme.typography.bodySmall.tabularNumbers(),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 3,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = if (totalCount == 0) {
-                                        "Belum ada item revisi"
-                                    } else {
-                                        "Revisi: $doneCount/$totalCount selesai"
-                                    },
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                                Text(
-                                    text = "Lihat Detail →",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
+                            Spacer(modifier = Modifier.size(8.dp))
+                            StatusDotLabel(
+                                label = session.approvalStatus.label,
+                                dotColor = dotColor,
+                                textColor = dotColor,
+                            )
+                        }
+
+                        Text(
+                            text = session.advisorName,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+
+                        Text(
+                            text = session.summaryNotes,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            val progressIcon = when {
+                                totalCount > 0 && doneCount == totalCount -> Icons.Outlined.CheckCircleOutline
+                                session.approvalStatus == ApprovalStatus.NEEDS_REVISION -> Icons.Outlined.ErrorOutline
+                                else -> Icons.Outlined.Schedule
                             }
+                            Icon(
+                                imageVector = progressIcon,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = if (totalCount == 0) {
+                                    "Belum ada item revisi"
+                                } else {
+                                    "$doneCount/$totalCount revisi selesai"
+                                },
+                                style = MaterialTheme.typography.labelMedium.tabularNumbers(),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(72.dp)) }
+            item { Spacer(modifier = Modifier.height(84.dp)) }
         }
     }
 }
@@ -348,17 +375,21 @@ fun SessionFormDialog(
             onDismissRequest = onDismiss,
             title = { Text("Tambahkan Pembimbing Terlebih Dahulu") },
             text = {
-                Text(
-                    "Anda perlu menambahkan minimal satu Dosen Pembimbing (Pembimbing 1 atau 2) di Profil Proyek TA sebelum mencatat sesi bimbingan.",
-                )
+                Text("Minimal satu Dosen Pembimbing perlu ditambahkan di Profil Proyek TA.")
             },
             confirmButton = {
-                Button(onClick = { onAddAdvisorFirst?.invoke() ?: onDismiss() }) {
-                    Text("Buka Pengaturan TA")
+                Button(
+                    onClick = { onAddAdvisorFirst?.invoke() ?: onDismiss() },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                ) {
+                    Text("Buka Profil TA")
                 }
             },
             dismissButton = {
-                TextButton(onClick = onDismiss) { Text("Batal") }
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                ) { Text("Batal") }
             },
         )
         return
@@ -396,7 +427,7 @@ fun SessionFormDialog(
                     FilterChip(
                         selected = selectedAdvisorId == adv.id,
                         onClick = { selectedAdvisorId = adv.id },
-                        label = { Text("${adv.role}: ${adv.name}") },
+                        label = { Text("${adv.role} · ${adv.name}") },
                     )
                 }
 
@@ -405,6 +436,7 @@ fun SessionFormDialog(
                     onValueChange = { sessionDate = it },
                     label = { Text("Tanggal Sesi (YYYY-MM-DD)") },
                     singleLine = true,
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier.fillMaxWidth(),
                 )
 
@@ -430,10 +462,11 @@ fun SessionFormDialog(
                         value = selectedChapter,
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Bab Utama yang Dibahas") },
+                        label = { Text("Bab Utama") },
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = chapterDropdownExpanded)
                         },
+                        shape = MaterialTheme.shapes.small,
                         modifier = Modifier
                             .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                             .fillMaxWidth(),
@@ -457,10 +490,11 @@ fun SessionFormDialog(
                 OutlinedTextField(
                     value = summaryNotes,
                     onValueChange = { summaryNotes = it },
-                    label = { Text("Ringkasan Arahan / Catatan Umum") },
-                    placeholder = { Text("Tuliskan arahan utama dosen pada pertemuan ini...") },
+                    label = { Text("Ringkasan Arahan") },
+                    placeholder = { Text("Arahan utama dosen pada pertemuan ini...") },
                     minLines = 3,
                     maxLines = 6,
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -479,12 +513,16 @@ fun SessionFormDialog(
                     }
                 },
                 enabled = summaryNotes.trim().isNotEmpty() && FormatUtils.isValidIsoDate(sessionDate),
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
             ) {
                 Text("Simpan")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Batal") }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+            ) { Text("Batal") }
         },
     )
 }

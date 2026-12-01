@@ -1,11 +1,12 @@
 package com.bimbinganta.android.ui.screens
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,19 +16,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AddCircleOutline
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.EditCalendar
 import androidx.compose.material.icons.outlined.PictureAsPdf
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -35,8 +31,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,25 +40,22 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.bimbinganta.android.ui.components.ApprovalStatusBadge
+import com.bimbinganta.android.ui.components.BimbinganTopBar
 import com.bimbinganta.android.ui.components.ChapterProgressRow
-import com.bimbinganta.android.ui.components.ChapterTag
 import com.bimbinganta.android.ui.components.EmptyStateCard
 import com.bimbinganta.android.ui.components.ErrorBanner
-import com.bimbinganta.android.ui.components.MethodBadge
-import com.bimbinganta.android.ui.components.PriorityBadge
-import com.bimbinganta.android.ui.components.RevisionStatusBadge
+import com.bimbinganta.android.ui.components.ScholarCard
 import com.bimbinganta.android.ui.components.SectionHeader
-import com.bimbinganta.android.ui.components.StatMetricCard
-import com.bimbinganta.android.ui.theme.AcademicEmerald
-import com.bimbinganta.android.ui.theme.AcademicIndigo
-import com.bimbinganta.android.ui.theme.AcademicRose
+import com.bimbinganta.android.ui.components.StatusDotLabel
+import com.bimbinganta.android.ui.components.TonalSectionCard
+import com.bimbinganta.android.ui.components.approvalDotColor
+import com.bimbinganta.android.ui.theme.BimbinganThemeTokens
+import com.bimbinganta.android.ui.theme.tabularNumbers
 import com.bimbinganta.android.util.FormatUtils
 import com.bimbinganta.android.viewmodel.WorkspaceUiState
 import com.bimbinganta.shared.model.ChapterProgressDto
 import com.bimbinganta.shared.model.StudentDto
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DashboardScreen(
     student: StudentDto,
@@ -79,8 +72,8 @@ fun DashboardScreen(
     val project = uiState.project
     val stats = uiState.stats
     val overallPercent = FormatUtils.formatPercent(stats.completedRevisions, stats.totalRevisions)
-    val recentSessions = uiState.sessions.sortedByDescending { it.sessionDate }.take(4)
-    val highPriority = uiState.highPriorityPendingRevisions.take(5)
+    val recentSessions = uiState.sessions.sortedByDescending { it.sessionDate }.take(3)
+    val highPriority = uiState.highPriorityPendingRevisions.take(3)
 
     val chapterProgressList: List<ChapterProgressDto> = if (stats.byChapter.isNotEmpty()) {
         stats.byChapter
@@ -97,23 +90,19 @@ fun DashboardScreen(
         }
     }
 
+    val animatedProgress by animateFloatAsState(
+        targetValue = (overallPercent / 100f).coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 250),
+        label = "overallProgress",
+    )
+
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("Beranda BimbinganTA", style = MaterialTheme.typography.titleLarge)
-                        Text(
-                            text = "${student.fullName} • ${student.nim}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
+            BimbinganTopBar(
+                title = "Beranda",
+                subtitle = "${student.fullName} · ${student.nim}",
                 actions = {
-                    IconButton(onClick = onRefresh) {
-                        Icon(Icons.Outlined.Refresh, contentDescription = "Muat ulang")
-                    }
                     IconButton(onClick = onOpenProjectSettings) {
                         Icon(Icons.Outlined.Tune, contentDescription = "Pengaturan Proyek TA")
                     }
@@ -125,8 +114,8 @@ fun DashboardScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             if (!uiState.errorMessage.isNullOrBlank()) {
                 item {
@@ -138,328 +127,279 @@ fun DashboardScreen(
                 }
             }
 
-            // Header Proyek TA
+            // Hero Tugas Akhir (Tonal Warm Paper Card)
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text(
-                            text = "PROYEK TUGAS AKHIR • ${project?.academicYear ?: "-"}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
-                        )
-                        Text(
-                            text = project?.title ?: "Belum ada judul proyek TA",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                        )
-                        if (uiState.advisors.isNotEmpty()) {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                uiState.advisors.forEach { adv ->
-                                    AssistChip(
-                                        onClick = onOpenProjectSettings,
-                                        label = {
-                                            Text(
-                                                text = "${adv.role}: ${adv.name}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onPrimary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        },
-                                        border = BorderStroke(
-                                            1.dp,
-                                            MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.35f),
-                                        ),
-                                    )
-                                }
+                TonalSectionCard(contentPadding = PaddingValues(18.dp)) {
+                    val advisorsSummary = if (uiState.advisors.isEmpty()) {
+                        "Belum ada pembimbing"
+                    } else {
+                        uiState.advisors.joinToString(" · ") { adv ->
+                            val shortRole = if (adv.role.contains("1")) {
+                                "P1"
+                            } else if (adv.role.contains("2")) {
+                                "P2"
+                            } else {
+                                adv.role
                             }
-                        } else {
-                            Text(
-                                text = "Belum ada Pembimbing 1/2. Ketuk ikon pengaturan di kanan atas untuk menambahkan.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
-                            )
+                            "$shortRole ${adv.name}"
                         }
                     }
-                }
-            }
-
-            // CTA Cepat
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Button(
-                        onClick = onQuickAddSession,
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp),
-                    ) {
-                        Icon(
-                            Icons.Outlined.AddCircleOutline,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.size(6.dp))
-                        Text("Catat Sesi")
-                    }
-                    OutlinedButton(
-                        onClick = onOpenExportPdf,
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp),
-                    ) {
-                        Icon(Icons.Outlined.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.size(6.dp))
-                        Text("Kartu PDF")
-                    }
-                }
-            }
-
-            // Kartu Ringkasan Progres Keseluruhan
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = "Progres Penyelesaian Revisi",
-                                    style = MaterialTheme.typography.titleSmall,
-                                )
-                                Text(
-                                    text = "$overallPercent%",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = AcademicEmerald,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
-                            LinearProgressIndicator(
-                                progress = { overallPercent / 100f },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(10.dp)
-                                    .clip(RoundedCornerShape(8.dp)),
-                                color = AcademicEmerald,
-                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                                strokeCap = StrokeCap.Round,
-                            )
-                            Text(
-                                text = "${stats.completedRevisions} dari ${stats.totalRevisions} item revisi selesai atau diterima dosen.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-
+                    Text(
+                        text = "${project?.academicYear ?: "-"} · $advisorsSummary",
+                        style = MaterialTheme.typography.bodySmall.tabularNumbers(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = project?.title ?: "Belum ada judul proyek TA",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        StatMetricCard(
-                            label = "Sesi Bimbingan",
-                            value = "${stats.totalSessions}",
-                            sublabel = "${stats.accSessions} sesi ACC",
-                            accentColor = AcademicIndigo,
-                            modifier = Modifier.weight(1f),
-                        )
-                        StatMetricCard(
-                            label = "Prioritas Tinggi",
-                            value = "${uiState.highPriorityPendingRevisions.size}",
-                            sublabel = "Belum selesai",
-                            accentColor = if (uiState.highPriorityPendingRevisions.isEmpty()) AcademicEmerald else AcademicRose,
-                            modifier = Modifier.weight(1f),
-                        )
-                        StatMetricCard(
-                            label = "Pustaka Jurnal",
-                            value = "${uiState.references.size}",
-                            sublabel = "Tersimpan",
-                            accentColor = AcademicEmerald,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-            }
-
-            // Progress Bar per Bab
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        SectionHeader(
-                            title = "Progres per Bab",
-                            subtitle = "Persentase penyelesaian revisi di setiap bab skripsi.",
-                        )
-                        chapterProgressList.forEach { chapterProg ->
-                            ChapterProgressRow(chapterProgress = chapterProg)
+                        Button(
+                            onClick = onQuickAddSession,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp),
+                            shape = MaterialTheme.shapes.small,
+                        ) {
+                            Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.size(6.dp))
+                            Text("Catat Sesi", maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = onOpenExportPdf,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp),
+                            shape = MaterialTheme.shapes.small,
+                        ) {
+                            Icon(Icons.Outlined.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.size(6.dp))
+                            Text("Kartu PDF", maxLines = 1)
                         }
                     }
                 }
             }
 
-            // Item Revisi Prioritas Tinggi
+            // Ringkasan Progres + 3 Metrik + Progres per Bab (Unified Card)
             item {
-                SectionHeader(
-                    title = "Revisi Prioritas Tinggi",
-                    subtitle = "Butir revisi mendesak yang perlu segera ditindaklanjuti.",
-                    actionLabel = "Lihat Semua",
-                    onActionClick = onOpenRevisions,
-                )
-            }
-
-            if (highPriority.isEmpty()) {
-                item {
-                    Card(
+                ScholarCard(contentPadding = PaddingValues(16.dp)) {
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Bottom,
                     ) {
-                        Text(
-                            text = "Tidak ada item revisi prioritas tinggi yang tertunda. Pertahankan ritme pengerjaan Anda!",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(16.dp),
-                        )
-                    }
-                }
-            } else {
-                items(highPriority, key = { it.revision.id }) { item ->
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSessionClick(item.session.id) },
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                PriorityBadge(item.revision.priority)
-                                RevisionStatusBadge(item.revision.status)
-                                ChapterTag(item.revision.chapter)
-                            }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = item.revision.description,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium,
+                                text = "Progres Revisi",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
-                                text = "${item.session.advisorName} • ${FormatUtils.formatDateId(
-                                    item.session.sessionDate,
-                                    shortMonth = true,
-                                )}",
-                                style = MaterialTheme.typography.labelSmall,
+                                text = "${stats.completedRevisions}/${stats.totalRevisions} selesai",
+                                style = MaterialTheme.typography.bodySmall.tabularNumbers(),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                        Text(
+                            text = "$overallPercent%",
+                            style = MaterialTheme.typography.displaySmall.tabularNumbers(),
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    LinearProgressIndicator(
+                        progress = { animatedProgress },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(MaterialTheme.shapes.extraSmall),
+                        color = if (overallPercent == 100 && stats.totalRevisions > 0) {
+                            BimbinganThemeTokens.colors.success
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        },
+                        trackColor = BimbinganThemeTokens.colors.tonalSurfaceHigh,
+                        strokeCap = StrokeCap.Round,
+                    )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                    ) {
+                        DashboardMetricColumn(
+                            value = "${stats.totalSessions} Sesi",
+                            label = "(${stats.accSessions} ACC)",
+                            modifier = Modifier.weight(1f),
+                        )
+                        DashboardMetricColumn(
+                            value = "${uiState.highPriorityPendingRevisions.size}",
+                            label = "Prioritas Tinggi",
+                            valueColor = if (uiState.highPriorityPendingRevisions.isNotEmpty()) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                        DashboardMetricColumn(
+                            value = "${uiState.references.size}",
+                            label = "Pustaka",
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    if (chapterProgressList.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            chapterProgressList.forEach { chapterProg ->
+                                ChapterProgressRow(chapterProgress = chapterProg)
+                            }
+                        }
                     }
                 }
             }
 
-            // Daftar Sesi Terbaru
+            // Revisi Mendesak
             item {
-                SectionHeader(
-                    title = "Sesi Bimbingan Terbaru",
-                    subtitle = "Pantau status konfirmasi ACC dari dosen pembimbing.",
-                    actionLabel = "Semua Sesi",
-                    onActionClick = onOpenSessions,
-                )
-            }
-
-            if (recentSessions.isEmpty()) {
-                item {
-                    EmptyStateCard(
-                        icon = Icons.Outlined.EditCalendar,
-                        title = "Belum Ada Sesi Bimbingan",
-                        description = "Catat pertemuan bimbingan pertama Anda untuk memecah arahan dosen menjadi item revisi.",
-                        actionLabel = "Catat Sesi Pertama",
-                        onActionClick = onQuickAddSession,
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionHeader(
+                        title = "Revisi Mendesak",
+                        actionLabel = "Semua",
+                        onActionClick = onOpenRevisions,
                     )
-                }
-            } else {
-                items(recentSessions, key = { it.id }) { session ->
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSessionClick(session.id) },
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = FormatUtils.formatDateId(session.sessionDate, shortMonth = true),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                ApprovalStatusBadge(session.approvalStatus)
-                            }
+                    if (highPriority.isEmpty()) {
+                        ScholarCard(contentPadding = PaddingValues(16.dp)) {
                             Text(
-                                text = session.chapterFocus,
-                                style = MaterialTheme.typography.titleSmall,
-                            )
-                            Text(
-                                text = session.summaryNotes,
+                                text = "Tidak ada revisi prioritas tinggi tertunda.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
                             )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = "${session.advisorRole.ifBlank { "Pembimbing" }}: ${session.advisorName}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                MethodBadge(session.method)
+                        }
+                    } else {
+                        ScholarCard(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+                            highPriority.forEachIndexed { index, item ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onSessionClick(item.session.id) }
+                                        .padding(vertical = 12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.Top,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .padding(top = 6.dp)
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.error),
+                                    )
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                                    ) {
+                                        Text(
+                                            text = item.revision.description,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Medium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = "${item.revision.chapter} · ${item.session.advisorName}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                                if (index < highPriority.lastIndex) {
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Sesi Terbaru
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionHeader(
+                        title = "Sesi Terbaru",
+                        actionLabel = "Semua",
+                        onActionClick = onOpenSessions,
+                    )
+                    if (recentSessions.isEmpty()) {
+                        EmptyStateCard(
+                            icon = Icons.Outlined.EditCalendar,
+                            title = "Belum Ada Sesi Bimbingan",
+                            description = "",
+                            actionLabel = "Catat Sesi",
+                            onActionClick = onQuickAddSession,
+                        )
+                    } else {
+                        ScholarCard(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+                            recentSessions.forEachIndexed { index, session ->
+                                val statusColor = approvalDotColor(session.approvalStatus)
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onSessionClick(session.id) }
+                                        .padding(vertical = 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        StatusDotLabel(
+                                            label = "${FormatUtils.formatDateId(
+                                                session.sessionDate,
+                                                shortMonth = true,
+                                            )} · ${session.chapterFocus} · ${session.method.label}",
+                                            dotColor = statusColor,
+                                            textColor = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        Spacer(modifier = Modifier.size(8.dp))
+                                        Text(
+                                            text = session.approvalStatus.label,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = statusColor,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                    Text(
+                                        text = session.summaryNotes,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                if (index < recentSessions.lastIndex) {
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                }
                             }
                         }
                     }
@@ -468,5 +408,34 @@ fun DashboardScreen(
 
             item { Spacer(modifier = Modifier.height(12.dp)) }
         }
+    }
+}
+
+@Composable
+private fun DashboardMetricColumn(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+    valueColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface,
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium.tabularNumbers(),
+            fontWeight = FontWeight.SemiBold,
+            color = valueColor,
+            maxLines = 1,
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.tabularNumbers(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }

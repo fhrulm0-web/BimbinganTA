@@ -1,14 +1,15 @@
 package com.bimbinganta.android.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,38 +18,34 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.HowToReg
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,19 +56,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.bimbinganta.android.ui.components.ApprovalStatusBadge
-import com.bimbinganta.android.ui.components.ChapterTag
+import com.bimbinganta.android.ui.components.BimbinganTopBar
 import com.bimbinganta.android.ui.components.ConfirmDeleteDialog
 import com.bimbinganta.android.ui.components.DisclaimerBanner
 import com.bimbinganta.android.ui.components.EmptyStateCard
-import com.bimbinganta.android.ui.components.MethodBadge
-import com.bimbinganta.android.ui.components.PriorityBadge
-import com.bimbinganta.android.ui.components.RevisionStatusBadge
 import com.bimbinganta.android.ui.components.SectionHeader
-import com.bimbinganta.android.ui.theme.AcademicEmerald
-import com.bimbinganta.android.ui.theme.AcademicEmeraldContainer
-import com.bimbinganta.android.ui.theme.AcademicRose
-import com.bimbinganta.android.ui.theme.AcademicRoseContainer
+import com.bimbinganta.android.ui.components.StatusDotLabel
+import com.bimbinganta.android.ui.components.TonalSectionCard
+import com.bimbinganta.android.ui.components.approvalDotColor
+import com.bimbinganta.android.ui.components.priorityDotColor
+import com.bimbinganta.android.ui.theme.BimbinganThemeTokens
+import com.bimbinganta.android.ui.theme.tabularNumbers
 import com.bimbinganta.android.util.FormatUtils
 import com.bimbinganta.android.viewmodel.WorkspaceUiState
 import com.bimbinganta.shared.model.ApprovalStatus
@@ -83,7 +78,7 @@ import com.bimbinganta.shared.model.SessionMethod
 import com.bimbinganta.shared.model.StudentDto
 import com.bimbinganta.shared.model.SupervisionSessionDto
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SessionDetailScreen(
     student: StudentDto,
@@ -124,9 +119,10 @@ fun SessionDetailScreen(
 ) {
     if (session == null) {
         Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
             topBar = {
-                TopAppBar(
-                    title = { Text("Detail Sesi") },
+                BimbinganTopBar(
+                    title = "Detail Sesi",
                     navigationIcon = {
                         IconButton(onClick = onNavigateBack) {
                             Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Kembali")
@@ -138,7 +134,7 @@ fun SessionDetailScreen(
             Column(modifier = Modifier.padding(padding).padding(16.dp)) {
                 EmptyStateCard(
                     title = "Sesi Tidak Ditemukan",
-                    description = "Data sesi bimbingan mungkin sudah dihapus.",
+                    description = "",
                     actionLabel = "Kembali",
                     onActionClick = onNavigateBack,
                 )
@@ -171,7 +167,7 @@ fun SessionDetailScreen(
     if (showDeleteSessionDialog) {
         ConfirmDeleteDialog(
             title = "Hapus Sesi Bimbingan?",
-            message = "Semua item revisi pada sesi ini juga akan terhapus dari perangkat.",
+            message = "Semua item revisi pada sesi ini juga akan terhapus.",
             onConfirm = {
                 showDeleteSessionDialog = false
                 onDeleteSession(session.id)
@@ -205,7 +201,7 @@ fun SessionDetailScreen(
     revisionToDelete?.let { rev ->
         ConfirmDeleteDialog(
             title = "Hapus Item Revisi?",
-            message = "Item revisi \"${rev.description.take(80)}\" akan dihapus dari sesi ini.",
+            message = "Item revisi \"${rev.description.take(80)}\" akan dihapus.",
             onConfirm = {
                 onDeleteRevision(rev.id)
                 revisionToDelete = null
@@ -241,10 +237,13 @@ fun SessionDetailScreen(
         )
     }
 
+    val statusDotColor = approvalDotColor(session.approvalStatus)
+
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = { Text("Detail Sesi Bimbingan") },
+            BimbinganTopBar(
+                title = "Detail Sesi",
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Kembali")
@@ -257,6 +256,13 @@ fun SessionDetailScreen(
                     IconButton(onClick = { showDeleteSessionDialog = true }) {
                         Icon(Icons.Outlined.DeleteOutline, contentDescription = "Hapus sesi")
                     }
+                    IconButton(onClick = { showConfirmationSheet = true }) {
+                        Icon(
+                            imageVector = Icons.Outlined.HowToReg,
+                            contentDescription = "Konfirmasi Dosen",
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 },
             )
         },
@@ -265,152 +271,106 @@ fun SessionDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Ringkasan Sesi
+            // Session Editorial Header
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = FormatUtils.formatDateId(session.sessionDate),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                            ApprovalStatusBadge(session.approvalStatus)
-                        }
-                        Text(
-                            text = "${session.advisorRole.ifBlank { "Pembimbing" }}: ${session.advisorName}",
-                            style = MaterialTheme.typography.titleMedium,
+                        StatusDotLabel(
+                            label = session.approvalStatus.label,
+                            dotColor = statusDotColor,
+                            textColor = statusDotColor,
                         )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            ChapterTag(session.chapterFocus)
-                            MethodBadge(session.method)
-                        }
                         Text(
-                            text = "Ringkasan Arahan Dosen",
-                            style = MaterialTheme.typography.labelMedium,
+                            text = "· ${FormatUtils.formatDateId(session.sessionDate, shortMonth = true)}",
+                            style = MaterialTheme.typography.labelMedium.tabularNumbers(),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Text(
-                            text = session.summaryNotes,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
                     }
-                }
-            }
 
-            // Keputusan Dosen Terbaru (jika sudah dicatat)
-            session.latestApproval?.let { log ->
-                item {
-                    val isAcc = log.decision == ReviewDecision.ACC
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (isAcc) AcademicEmeraldContainer.copy(alpha = 0.7f) else AcademicRoseContainer.copy(alpha = 0.7f),
-                        border = BorderStroke(
-                            1.dp,
-                            if (isAcc) AcademicEmerald.copy(alpha = 0.4f) else AcademicRose.copy(alpha = 0.4f),
-                        ),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
+                    Text(
+                        text = session.advisorName,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+
+                    Text(
+                        text = "${session.advisorRole.ifBlank { "Pembimbing" }} · ${session.chapterFocus} · ${session.method.label}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Text(
+                        text = session.summaryNotes,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+
+                    session.latestApproval?.let { log ->
+                        Spacer(modifier = Modifier.height(6.dp))
+                        val decisionColor = if (log.decision == ReviewDecision.ACC) {
+                            BimbinganThemeTokens.colors.success
+                        } else {
+                            MaterialTheme.colorScheme.error
+                        }
+                        TonalSectionCard(contentPadding = PaddingValues(12.dp)) {
                             Text(
-                                text = "Keputusan Dosen Tercatat: ${log.decision.label}",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = if (isAcc) AcademicEmerald else AcademicRose,
+                                text = "Keputusan Dosen: ${log.decision.label}",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = decisionColor,
                             )
                             if (!log.advisorNote.isNullOrBlank()) {
+                                Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = "\"${log.advisorNote}\"",
                                     style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
                             if (log.decidedAt.isNotBlank()) {
+                                Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = "Dicatat pada ${FormatUtils.formatDateTimeId(log.decidedAt)}",
-                                    style = MaterialTheme.typography.labelSmall,
+                                    text = FormatUtils.formatDateTimeId(log.decidedAt),
+                                    style = MaterialTheme.typography.labelSmall.tabularNumbers(),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
                     }
-                }
-            }
 
-            // CTA Bagikan ke WhatsApp & Catat Keputusan Dosen
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                    ),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Button(
+                        onClick = { showConfirmationSheet = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        shape = MaterialTheme.shapes.small,
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.CheckCircle,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                            Text(
-                                text = "Bagikan ke WhatsApp & Konfirmasi Dosen",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
-                        }
-                        Text(
-                            text = "Kirim ringkasan progres revisi dan tautan jurnal DOI ke ${session.advisorName} " +
-                                "lewat WhatsApp, lalu catat keputusan ACC atau catatan perbaikan langsung di aplikasi.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.Send,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
                         )
-                        Button(
-                            onClick = { showConfirmationSheet = true },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                        ) {
-                            Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.size(8.dp))
-                            Text("Bagikan WhatsApp / Catat ACC Dosen")
-                        }
+                        Spacer(modifier = Modifier.size(8.dp))
+                        Text("Bagikan & Konfirmasi Dosen")
                     }
                 }
             }
 
-            item { DisclaimerBanner() }
+            item { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) }
 
-            // Header Daftar Revisi
+            // Revision Items Section Header
             item {
                 SectionHeader(
-                    title = "Daftar Item Revisi (${session.revisions.size})",
-                    subtitle = "Pecah arahan dosen menjadi butir tindakan dan tautkan rujukan jurnal.",
+                    title = "Item Revisi (${session.revisions.size})",
                     actionLabel = "+ Tambah",
                     onActionClick = {
                         editingRevision = null
@@ -423,9 +383,8 @@ fun SessionDetailScreen(
                 item {
                     EmptyStateCard(
                         icon = Icons.Outlined.TaskAlt,
-                        title = "Belum Ada Item Revisi",
-                        description = "Tambahkan poin revisi spesifik dari sesi ini agar progres " +
-                            "pengerjaan mudah dipantau dan dilaporkan ke dosen.",
+                        title = "Belum ada item revisi",
+                        description = "",
                         actionLabel = "Tambah Item Revisi",
                         onActionClick = {
                             editingRevision = null
@@ -448,10 +407,12 @@ fun SessionDetailScreen(
                         onOpenReferencePicker = { revisionForRefPicker = rev },
                         onUnlinkReference = { refId -> onUnlinkReference(rev.id, refId) },
                     )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(24.dp)) }
+            item { DisclaimerBanner() }
+            item { Spacer(modifier = Modifier.height(16.dp)) }
         }
     }
 }
@@ -468,164 +429,181 @@ fun RevisionItemCard(
     onUnlinkReference: (String) -> Unit,
     onOpenSession: (() -> Unit)? = null,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    var statusMenuExpanded by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top,
-            ) {
-                FlowRow(
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    PriorityBadge(revision.priority)
-                    RevisionStatusBadge(revision.status)
-                    ChapterTag(revision.chapter)
-                }
-                Row {
-                    IconButton(onClick = onEdit, modifier = Modifier.size(34.dp)) {
-                        Icon(Icons.Outlined.Edit, contentDescription = "Edit revisi", modifier = Modifier.size(18.dp))
-                    }
-                    IconButton(onClick = onDelete, modifier = Modifier.size(34.dp)) {
-                        Icon(Icons.Outlined.DeleteOutline, contentDescription = "Hapus revisi", modifier = Modifier.size(18.dp))
-                    }
-                }
-            }
-
-            Text(
-                text = revision.description,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
+            StatusDotLabel(
+                label = "${revision.priority.label} · ${revision.status.label} · ${revision.chapter}",
+                dotColor = priorityDotColor(revision.priority),
+                modifier = Modifier.weight(1f),
             )
-
-            if (!sessionSubtitle.isNullOrBlank()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = sessionSubtitle,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
+                    Icon(
+                        imageVector = Icons.Outlined.Edit,
+                        contentDescription = "Edit revisi",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
                     )
-                    if (onOpenSession != null) {
-                        TextButton(onClick = onOpenSession) {
-                            Text("Buka Sesi")
-                        }
-                    }
+                }
+                IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
+                    Icon(
+                        imageVector = Icons.Outlined.DeleteOutline,
+                        contentDescription = "Hapus revisi",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
             }
+        }
 
+        Text(
+            text = revision.description,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+
+        if (!sessionSubtitle.isNullOrBlank()) {
+            Text(
+                text = sessionSubtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        val metaFragments = buildList {
             if (!revision.studentProgressNote.isNullOrBlank()) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Text(
-                            text = "Catatan Progres Mahasiswa:",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Text(
-                            text = revision.studentProgressNote!!,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                }
+                add("Progres: ${revision.studentProgressNote}")
             }
-
-            // Quick status progression chips
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                listOf(
-                    RevisionStatus.NOT_STARTED,
-                    RevisionStatus.IN_PROGRESS,
-                    RevisionStatus.COMPLETED,
-                ).forEach { st ->
-                    FilterChip(
-                        selected = revision.status == st,
-                        onClick = { if (revision.status != st) onQuickStatusChange(st) },
-                        label = { Text(st.label, style = MaterialTheme.typography.labelSmall) },
-                    )
-                }
-            }
-
-            // Referensi Jurnal Tertaut
             if (revision.references.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = "Jurnal Referensi Tertaut (${revision.references.size})",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        revision.references.forEach { ref ->
-                            InputChip(
-                                selected = true,
-                                onClick = {},
-                                leadingIcon = {
-                                    Icon(
-                                        Icons.AutoMirrored.Outlined.MenuBook,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(14.dp),
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = "${ref.title.take(36)}${if (ref.title.length > 36) "…" else ""}${ref.publishedYear?.let {
-                                            " ($it)"
-                                        } ?: ""}",
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        style = MaterialTheme.typography.labelSmall,
-                                    )
-                                },
-                                trailingIcon = {
-                                    IconButton(
-                                        onClick = { onUnlinkReference(ref.id) },
-                                        modifier = Modifier.size(18.dp),
-                                    ) {
-                                        Icon(
-                                            Icons.Outlined.Close,
-                                            contentDescription = "Lepas tautan jurnal",
-                                            modifier = Modifier.size(14.dp),
-                                        )
-                                    }
-                                },
+                add("${revision.references.size} jurnal tertaut")
+            }
+        }
+        if (metaFragments.isNotEmpty()) {
+            Text(
+                text = metaFragments.joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        if (revision.references.isNotEmpty()) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                revision.references.forEach { ref ->
+                    InputChip(
+                        selected = false,
+                        onClick = {},
+                        shape = MaterialTheme.shapes.small,
+                        leadingIcon = {
+                            Icon(
+                                Icons.AutoMirrored.Outlined.MenuBook,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
                             )
-                        }
+                        },
+                        label = {
+                            Text(
+                                text = "${ref.title.take(32)}${if (ref.title.length > 32) "…" else ""}${ref.publishedYear?.let {
+                                    " ($it)"
+                                } ?: ""}",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.labelSmall.tabularNumbers(),
+                            )
+                        },
+                        trailingIcon = {
+                            IconButton(
+                                onClick = { onUnlinkReference(ref.id) },
+                                modifier = Modifier.size(18.dp),
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Close,
+                                    contentDescription = "Lepas tautan jurnal",
+                                    modifier = Modifier.size(14.dp),
+                                )
+                            }
+                        },
+                    )
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box {
+                TextButton(
+                    onClick = { statusMenuExpanded = true },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    modifier = Modifier.defaultMinSize(minHeight = 40.dp),
+                ) {
+                    Text(
+                        text = "Ubah Status",
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+                DropdownMenu(
+                    expanded = statusMenuExpanded,
+                    onDismissRequest = { statusMenuExpanded = false },
+                ) {
+                    listOf(
+                        RevisionStatus.NOT_STARTED,
+                        RevisionStatus.IN_PROGRESS,
+                        RevisionStatus.COMPLETED,
+                    ).forEach { st ->
+                        DropdownMenuItem(
+                            text = { Text(st.label) },
+                            onClick = {
+                                if (revision.status != st) {
+                                    onQuickStatusChange(st)
+                                }
+                                statusMenuExpanded = false
+                            },
+                        )
                     }
                 }
             }
 
-            OutlinedButton(
+            TextButton(
                 onClick = onOpenReferencePicker,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(10.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                modifier = Modifier.defaultMinSize(minHeight = 40.dp),
             ) {
-                Icon(Icons.AutoMirrored.Outlined.MenuBook, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.size(6.dp))
-                Text("Tautkan Jurnal Referensi DOI")
+                Text(
+                    text = "Referensi",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            if (onOpenSession != null) {
+                Spacer(modifier = Modifier.weight(1f))
+                TextButton(
+                    onClick = onOpenSession,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    modifier = Modifier.defaultMinSize(minHeight = 40.dp),
+                ) {
+                    Text(
+                        text = "Buka Sesi",
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
             }
         }
     }
@@ -673,6 +651,7 @@ fun RevisionFormDialog(
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = chapterExpanded)
                         },
+                        shape = MaterialTheme.shapes.small,
                         modifier = Modifier
                             .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                             .fillMaxWidth(),
@@ -697,9 +676,10 @@ fun RevisionFormDialog(
                     value = description,
                     onValueChange = { description = it },
                     label = { Text("Deskripsi Revisi") },
-                    placeholder = { Text("Mis. Tambahkan 3 referensi jurnal 5 tahun terakhir pada Bab 2") },
+                    placeholder = { Text("Butir revisi dari arahan dosen...") },
                     minLines = 2,
                     maxLines = 5,
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier.fillMaxWidth(),
                 )
 
@@ -731,10 +711,11 @@ fun RevisionFormDialog(
                 OutlinedTextField(
                     value = progressNote,
                     onValueChange = { progressNote = it },
-                    label = { Text("Catatan Progres Mahasiswa (Opsional)") },
-                    placeholder = { Text("Jelaskan bagian naskah yang sudah diperbaiki...") },
+                    label = { Text("Catatan Progres (Opsional)") },
+                    placeholder = { Text("Bagian naskah yang sudah diperbaiki...") },
                     minLines = 2,
                     maxLines = 4,
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -753,12 +734,16 @@ fun RevisionFormDialog(
                     }
                 },
                 enabled = description.trim().isNotEmpty(),
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
             ) {
                 Text("Simpan")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Batal") }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+            ) { Text("Batal") }
         },
     )
 }

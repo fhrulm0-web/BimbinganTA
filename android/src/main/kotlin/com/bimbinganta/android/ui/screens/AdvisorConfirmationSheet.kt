@@ -1,29 +1,29 @@
 package com.bimbinganta.android.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.HourglassTop
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -37,16 +37,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.bimbinganta.android.ui.components.ApprovalStatusBadge
-import com.bimbinganta.android.ui.components.DisclaimerBanner
-import com.bimbinganta.android.ui.theme.AcademicAmber
-import com.bimbinganta.android.ui.theme.AcademicEmerald
-import com.bimbinganta.android.ui.theme.AcademicEmeraldContainer
-import com.bimbinganta.android.ui.theme.AcademicOnEmeraldContainer
-import com.bimbinganta.android.ui.theme.AcademicRose
+import com.bimbinganta.android.ui.components.StatusDotLabel
+import com.bimbinganta.android.ui.components.TonalSectionCard
+import com.bimbinganta.android.ui.components.approvalDotColor
+import com.bimbinganta.android.ui.theme.BimbinganThemeTokens
 import com.bimbinganta.android.util.FormatUtils
 import com.bimbinganta.shared.model.ApprovalStatus
 import com.bimbinganta.shared.model.StudentDto
@@ -70,6 +72,14 @@ fun AdvisorConfirmationSheet(
         FormatUtils.buildSessionSummaryWhatsappMessage(student, project, session)
     }
 
+    val initialDecision = when (session.approvalStatus) {
+        ApprovalStatus.APPROVED -> ApprovalStatus.APPROVED
+        ApprovalStatus.NEEDS_REVISION -> ApprovalStatus.NEEDS_REVISION
+        ApprovalStatus.WAITING, ApprovalStatus.DRAFT -> ApprovalStatus.WAITING
+    }
+    var selectedDecision by remember(session.id, session.approvalStatus) {
+        mutableStateOf(initialDecision)
+    }
     var advisorNote by remember(session.id, session.latestApproval?.advisorNote) {
         mutableStateOf(session.latestApproval?.advisorNote ?: "")
     }
@@ -78,184 +88,228 @@ fun AdvisorConfirmationSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(
-                text = "Bagikan & Konfirmasi Dosen",
-                style = MaterialTheme.typography.titleLarge,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Status saat ini:",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                ApprovalStatusBadge(session.approvalStatus)
-            }
-
-            DisclaimerBanner()
-
-            // Bagian 1: Bagikan Ringkasan via WhatsApp / Share
-            Card(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = AcademicEmeraldContainer.copy(alpha = 0.4f)),
-                border = BorderStroke(1.dp, AcademicEmerald.copy(alpha = 0.35f)),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                Text(
+                    text = "Konfirmasi Dosen",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Surface(
+                    shape = MaterialTheme.shapes.extraLarge,
+                    color = BimbinganThemeTokens.colors.tonalSurface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
-                    Text(
-                        text = "1. Kirim Ringkasan Progres ke ${session.advisorName}",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = AcademicOnEmeraldContainer,
+                    StatusDotLabel(
+                        label = session.approvalStatus.label,
+                        dotColor = approvalDotColor(session.approvalStatus),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                     )
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = whatsappSummary,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(10.dp),
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        OutlinedButton(
-                            onClick = {
-                                FormatUtils.copyToClipboard(context, "Ringkasan BimbinganTA", whatsappSummary)
-                                onShowSnackbar("Ringkasan progres disalin ke papan klip.")
-                            },
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.size(4.dp))
-                            Text("Salin Pesan")
-                        }
-                        Button(
-                            onClick = {
-                                if (session.approvalStatus == ApprovalStatus.DRAFT) {
-                                    onRecordDecision(ApprovalStatus.WAITING, null)
-                                }
-                                FormatUtils.shareToWhatsAppOrChooser(context, whatsappSummary)
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = AcademicEmerald),
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.size(4.dp))
-                            Text("Kirim WhatsApp")
-                        }
-                    }
                 }
             }
 
-            HorizontalDivider()
-
-            // Bagian 2: Catat Keputusan Dosen Langsung
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+            // Neutral Preview Block for WhatsApp Draft
+            TonalSectionCard(contentPadding = PaddingValues(14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "2. Catat Keputusan Dosen Pembimbing",
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    Text(
-                        text = "Setelah dosen memberi balasan melalui WhatsApp atau tatap muka, catat status konfirmasi " +
-                            "di sini. Item revisi berstatus 'Selesai' akan otomatis disinkronkan.",
-                        style = MaterialTheme.typography.bodySmall,
+                        text = "DRAF PESAN WHATSAPP",
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-
-                    OutlinedTextField(
-                        value = advisorNote,
-                        onValueChange = {
-                            advisorNote = it
-                            noteError = null
-                        },
-                        label = { Text("Catatan / Arahan Balasan Dosen") },
-                        placeholder = { Text("Wajib diisi jika memilih Perlu Perbaikan; opsional untuk ACC.") },
-                        isError = noteError != null,
-                        supportingText = noteError?.let { err -> { Text(err) } },
-                        minLines = 2,
-                        maxLines = 4,
-                        modifier = Modifier.fillMaxWidth(),
+                    Text(
+                        text = session.advisorName,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
+                }
 
-                    Button(
-                        onClick = {
-                            onRecordDecision(ApprovalStatus.APPROVED, advisorNote.trim().takeIf { it.isNotEmpty() })
-                            onDismiss()
-                        },
-                        enabled = !isMutating,
-                        colors = ButtonDefaults.buttonColors(containerColor = AcademicEmerald),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp),
-                        shape = RoundedCornerShape(12.dp),
-                    ) {
-                        Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.size(6.dp))
-                        Text("Tandai Diterima (ACC)")
-                    }
+                Spacer(modifier = Modifier.height(8.dp))
 
-                    Button(
-                        onClick = {
-                            if (advisorNote.trim().isEmpty()) {
-                                noteError = "Tuliskan catatan singkat perbaikan yang diminta dosen."
-                            } else {
-                                onRecordDecision(ApprovalStatus.NEEDS_REVISION, advisorNote.trim())
-                                onDismiss()
-                            }
-                        },
-                        enabled = !isMutating,
-                        colors = ButtonDefaults.buttonColors(containerColor = AcademicRose),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp),
-                        shape = RoundedCornerShape(12.dp),
-                    ) {
-                        Icon(Icons.Outlined.ErrorOutline, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.size(6.dp))
-                        Text("Tandai Perlu Perbaikan")
-                    }
+                Text(
+                    text = whatsappSummary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 5,
+                    overflow = TextOverflow.Ellipsis,
+                )
 
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     OutlinedButton(
                         onClick = {
-                            onRecordDecision(ApprovalStatus.WAITING, null)
-                            onDismiss()
+                            FormatUtils.copyToClipboard(context, "Ringkasan BimbinganTA", whatsappSummary)
+                            onShowSnackbar("Ringkasan progres disalin.")
                         },
-                        enabled = !isMutating,
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = AcademicAmber),
-                        border = BorderStroke(1.dp, AcademicAmber.copy(alpha = 0.5f)),
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 44.dp),
                     ) {
-                        Icon(Icons.Outlined.HourglassTop, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.size(6.dp))
-                        Text("Tandai Menunggu Konfirmasi Dosen")
+                        Text("Salin Pesan", maxLines = 1)
+                    }
+                    FilledTonalButton(
+                        onClick = {
+                            if (session.approvalStatus == ApprovalStatus.DRAFT) {
+                                onRecordDecision(ApprovalStatus.WAITING, null)
+                            }
+                            FormatUtils.shareToWhatsAppOrChooser(context, whatsappSummary)
+                        },
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 44.dp),
+                    ) {
+                        Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text("Buka WhatsApp", maxLines = 1)
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            // Segmented Decision Selector
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Keputusan Dosen",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = BimbinganThemeTokens.colors.tonalSurface,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        listOf(
+                            ApprovalStatus.APPROVED to "Diterima",
+                            ApprovalStatus.NEEDS_REVISION to "Perbaikan",
+                            ApprovalStatus.WAITING to "Menunggu",
+                        ).forEach { (status, shortLabel) ->
+                            val isSelected = selectedDecision == status
+                            Surface(
+                                shape = MaterialTheme.shapes.extraSmall,
+                                color = if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 40.dp)
+                                    .clip(MaterialTheme.shapes.extraSmall)
+                                    .clickable {
+                                        selectedDecision = status
+                                        if (status != ApprovalStatus.NEEDS_REVISION) {
+                                            noteError = null
+                                        }
+                                    },
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(approvalDotColor(status)),
+                                    )
+                                    Spacer(modifier = Modifier.size(6.dp))
+                                    Text(
+                                        text = shortLabel,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.onSurface
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val noteLabel = if (selectedDecision == ApprovalStatus.NEEDS_REVISION) {
+                    "Catatan dosen"
+                } else {
+                    "Catatan dosen (opsional)"
+                }
+                Text(
+                    text = noteLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                OutlinedTextField(
+                    value = advisorNote,
+                    onValueChange = {
+                        advisorNote = it
+                        noteError = null
+                    },
+                    placeholder = { Text("Tulis ringkasan arahan pembimbing jika ada...") },
+                    isError = noteError != null,
+                    supportingText = noteError?.let { err -> { Text(err) } },
+                    minLines = 2,
+                    maxLines = 4,
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            Button(
+                onClick = {
+                    val trimmed = advisorNote.trim()
+                    if (selectedDecision == ApprovalStatus.NEEDS_REVISION && trimmed.isEmpty()) {
+                        noteError = "Tuliskan catatan singkat perbaikan yang diminta dosen."
+                    } else {
+                        onRecordDecision(
+                            selectedDecision,
+                            trimmed.takeIf { it.isNotEmpty() },
+                        )
+                        onDismiss()
+                    }
+                },
+                enabled = !isMutating,
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+            ) {
+                Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.size(6.dp))
+                Text("Simpan Keputusan", fontWeight = FontWeight.SemiBold)
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
         }
     }
 }
