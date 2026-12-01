@@ -20,10 +20,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,11 +35,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,15 +54,20 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bimbinganta.android.ui.components.BimbinganTopBar
+import com.bimbinganta.android.ui.components.ConfirmDeleteDialog
 import com.bimbinganta.android.ui.components.ErrorBanner
+import com.bimbinganta.android.ui.components.StudentProfileFormDialog
 import com.bimbinganta.android.ui.theme.BimbinganThemeTokens
 import com.bimbinganta.android.ui.theme.tabularNumbers
 import com.bimbinganta.android.viewmodel.AuthUiState
+import com.bimbinganta.shared.model.StudentDto
 
 @Composable
 fun AuthScreen(
     uiState: AuthUiState,
     onCreateProfile: (fullName: String, nim: String, studyProgram: String, email: String) -> Unit,
+    onUpdateProfile: (studentId: String, fullName: String, nim: String, studyProgram: String, email: String) -> Unit,
+    onDeleteProfile: (studentId: String) -> Unit,
     onSelectProfile: (studentId: String) -> Unit,
     onSeedDemoData: () -> Unit,
     onDismissError: () -> Unit,
@@ -65,12 +78,49 @@ fun AuthScreen(
     var email by rememberSaveable { mutableStateOf("") }
     var showCreateForm by rememberSaveable { mutableStateOf(false) }
 
+    var editingProfile by remember { mutableStateOf<StudentDto?>(null) }
+    var profileToDelete by remember { mutableStateOf<StudentDto?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(uiState.infoMessage) {
+        uiState.infoMessage?.let {
+            snackbarHostState.showSnackbar(it)
+            onDismissError()
+        }
+    }
+
+    editingProfile?.let { target ->
+        StudentProfileFormDialog(
+            initialStudent = target,
+            onSave = { nextName, nextNim, nextProdi, nextEmail ->
+                onUpdateProfile(target.id, nextName, nextNim, nextProdi, nextEmail)
+                editingProfile = null
+            },
+            onDismiss = { editingProfile = null },
+        )
+    }
+
+    profileToDelete?.let { target ->
+        ConfirmDeleteDialog(
+            title = "Hapus Profil Mahasiswa?",
+            message = "Apakah Anda yakin ingin menghapus profil ${target.fullName} (${target.nim})? " +
+                "Seluruh proyek TA, dosen pembimbing, sesi bimbingan, revisi, dan pustaka " +
+                "pada profil ini akan ikut terhapus permanen.",
+            onConfirm = {
+                onDeleteProfile(target.id)
+                profileToDelete = null
+            },
+            onDismiss = { profileToDelete = null },
+        )
+    }
+
     val hasProfiles = uiState.existingProfiles.isNotEmpty()
     val inCreateMode = !hasProfiles || showCreateForm
 
     if (inCreateMode) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 BimbinganTopBar(
                     title = "Buat profil baru",
@@ -170,6 +220,7 @@ fun AuthScreen(
     } else {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
         ) { padding ->
             Column(
                 modifier = Modifier
@@ -199,13 +250,14 @@ fun AuthScreen(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     uiState.existingProfiles.forEach { profile ->
+                        var menuExpanded by remember(profile.id) { mutableStateOf(false) }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable(enabled = !uiState.isSubmitting) {
                                     onSelectProfile(profile.id)
                                 }
-                                .padding(vertical = 14.dp),
+                                .padding(vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
@@ -242,11 +294,52 @@ fun AuthScreen(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                                contentDescription = "Pilih ${profile.fullName}",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Box {
+                                IconButton(
+                                    onClick = { menuExpanded = true },
+                                    enabled = !uiState.isSubmitting,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.MoreVert,
+                                        contentDescription = "Opsi ${profile.fullName}",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = menuExpanded,
+                                    onDismissRequest = { menuExpanded = false },
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("Ubah profil") },
+                                        leadingIcon = {
+                                            Icon(Icons.Outlined.Edit, contentDescription = null)
+                                        },
+                                        onClick = {
+                                            menuExpanded = false
+                                            editingProfile = profile
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                "Hapus profil",
+                                                color = MaterialTheme.colorScheme.error,
+                                            )
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                Icons.Outlined.DeleteOutline,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.error,
+                                            )
+                                        },
+                                        onClick = {
+                                            menuExpanded = false
+                                            profileToDelete = profile
+                                        },
+                                    )
+                                }
+                            }
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }

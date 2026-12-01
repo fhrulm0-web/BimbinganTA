@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Info
@@ -32,12 +34,18 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,13 +53,16 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,6 +70,7 @@ import com.bimbinganta.android.ui.theme.BimbinganThemeTokens
 import com.bimbinganta.android.ui.theme.tabularNumbers
 import com.bimbinganta.shared.model.BimbinganConstants
 import com.bimbinganta.shared.model.ChapterProgressDto
+import com.bimbinganta.shared.model.StudentDto
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -144,27 +156,6 @@ fun ScholarCard(
                 content = content,
             )
         }
-    }
-}
-
-@Composable
-fun HeroEditorialCard(
-    modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(20.dp),
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(contentPadding),
-            content = content,
-        )
     }
 }
 
@@ -269,6 +260,92 @@ fun CompactDropdownFilter(selectedLabel: String, isActive: Boolean, onClick: () 
 }
 
 @Composable
+fun <T> FilterDropdownChip(
+    label: String,
+    isActive: Boolean,
+    allOptionLabel: String,
+    options: List<T>,
+    optionLabel: (T) -> String,
+    onSelect: (T?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box(modifier = modifier) {
+        CompactDropdownFilter(
+            selectedLabel = label,
+            isActive = isActive,
+            onClick = { expanded = true },
+        )
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            DropdownMenuItem(
+                text = { Text(allOptionLabel) },
+                onClick = {
+                    onSelect(null)
+                    expanded = false
+                },
+            )
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(optionLabel(option)) },
+                    onClick = {
+                        onSelect(option)
+                        expanded = false
+                    },
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ChapterDropdownField(
+    chapters: List<String>,
+    selectedChapter: String,
+    onSelectChapter: (String) -> Unit,
+    label: String = "Bab Terkait",
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = !expanded },
+        modifier = modifier,
+    ) {
+        OutlinedTextField(
+            value = selectedChapter,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(label) },
+            trailingIcon = {
+                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+            },
+            shape = MaterialTheme.shapes.small,
+            modifier = Modifier
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                .fillMaxWidth(),
+        )
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            chapters.forEach { ch ->
+                DropdownMenuItem(
+                    text = { Text(ch) },
+                    onClick = {
+                        onSelectChapter(ch)
+                        expanded = false
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun SectionHeader(
     title: String,
     subtitle: String? = null,
@@ -301,51 +378,6 @@ fun SectionHeader(
                 modifier = Modifier.defaultMinSize(minHeight = 48.dp),
             ) {
                 Text(actionLabel)
-            }
-        }
-    }
-}
-
-@Composable
-fun StatMetricCard(
-    label: String,
-    value: String,
-    sublabel: String? = null,
-    accentColor: Color = MaterialTheme.colorScheme.primary,
-    modifier: Modifier = Modifier,
-) {
-    Card(
-        modifier = modifier,
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(
-                text = value,
-                style = MaterialTheme.typography.headlineSmall.tabularNumbers(),
-                color = accentColor,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (!sublabel.isNullOrBlank()) {
-                Text(
-                    text = sublabel,
-                    style = MaterialTheme.typography.labelSmall.tabularNumbers(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
             }
         }
     }
@@ -585,6 +617,98 @@ fun ConfirmDeleteDialog(title: String, message: String, confirmLabel: String = "
         },
         dismissButton = {
             OutlinedButton(
+                onClick = onDismiss,
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+            ) {
+                Text("Batal")
+            }
+        },
+    )
+}
+
+@Composable
+fun StudentProfileFormDialog(
+    initialStudent: StudentDto,
+    onSave: (fullName: String, nim: String, studyProgram: String, email: String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var fullName by remember(initialStudent.id) { mutableStateOf(initialStudent.fullName) }
+    var nim by remember(initialStudent.id) { mutableStateOf(initialStudent.nim) }
+    var studyProgram by remember(initialStudent.id) { mutableStateOf(initialStudent.studyProgram) }
+    var email by remember(initialStudent.id) {
+        mutableStateOf(
+            if (initialStudent.email.endsWith("@mahasiswa.local")) "" else initialStudent.email,
+        )
+    }
+
+    val cleanEmail = email.trim()
+    val isValid = fullName.trim().length >= 2 &&
+        nim.trim().length >= 4 &&
+        studyProgram.trim().length >= 2 &&
+        (cleanEmail.isEmpty() || cleanEmail.contains("@"))
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit Profil Mahasiswa") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                OutlinedTextField(
+                    value = fullName,
+                    onValueChange = { fullName = it },
+                    label = { Text("Nama lengkap") },
+                    placeholder = { Text("Nama lengkap mahasiswa") },
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = nim,
+                    onValueChange = { nim = it },
+                    label = { Text("NIM") },
+                    placeholder = { Text("Nomor Induk Mahasiswa") },
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = studyProgram,
+                    onValueChange = { studyProgram = it },
+                    label = { Text("Program studi") },
+                    placeholder = { Text("Contoh: Teknik Informatika") },
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = { email = it },
+                    label = { Text("Email (opsional)") },
+                    placeholder = { Text("nama@kampus.ac.id") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (isValid) {
+                        onSave(fullName.trim(), nim.trim(), studyProgram.trim(), cleanEmail)
+                    }
+                },
+                enabled = isValid,
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+            ) {
+                Text("Simpan")
+            }
+        },
+        dismissButton = {
+            TextButton(
                 onClick = onDismiss,
                 modifier = Modifier.defaultMinSize(minHeight = 48.dp),
             ) {

@@ -38,11 +38,22 @@ import kotlinx.serialization.json.Json
 import java.time.Instant
 import java.util.UUID
 
+data class WorkspaceSnapshot(
+    val project: ThesisProjectDto? = null,
+    val advisors: List<AdvisorDto> = emptyList(),
+    val stats: ProjectStatsDto = ProjectStatsDto(),
+    val sessions: List<SupervisionSessionDto> = emptyList(),
+    val references: List<JournalReferenceDto> = emptyList(),
+)
+
 interface LocalBimbinganStore {
     fun listStudents(): List<StudentDto>
     fun getStudentById(studentId: String): StudentDto?
     fun createStudent(fullName: String, nim: String, studyProgram: String, email: String?): StudentDto
+    fun updateStudent(studentId: String, fullName: String, nim: String, studyProgram: String, email: String?): StudentDto
+    fun deleteStudent(studentId: String)
 
+    fun getWorkspaceSnapshot(studentId: String): WorkspaceSnapshot
     fun getCurrentProject(studentId: String): ProjectCurrentResponse
     fun createProject(studentId: String, request: CreateProjectRequest): ThesisProjectDto
     fun updateProject(projectId: String, request: UpdateProjectRequest): ThesisProjectDto
@@ -267,8 +278,7 @@ class SqliteBimbinganStore(context: Context, dbName: String = DB_NAME) :
         val cleanName = fullName.trim()
         val cleanNim = nim.trim()
         val cleanProdi = studyProgram.trim()
-        val resolvedEmail = email?.trim()?.takeIf { it.isNotEmpty() }
-            ?: "${cleanNim.lowercase().replace(Regex("[^a-z0-9]"), "")}@mahasiswa.local"
+        val resolvedEmail = resolveStudentEmail(cleanNim, email)
         val id = UUID.randomUUID().toString()
         val values = ContentValues().apply {
             put("id", id)
@@ -288,7 +298,34 @@ class SqliteBimbinganStore(context: Context, dbName: String = DB_NAME) :
         )
     }
 
-    override fun getCurrentProject(studentId: String): ProjectCurrentResponse {
+    override fun updateStudent(studentId: String, fullName: String, nim: String, studyProgram: String, email: String?): StudentDto {
+        val db = writableDatabase
+        getStudentById(studentId) ?: throw ApiException(404, "Profil mahasiswa tidak ditemukan.")
+        val cleanName = fullName.trim()
+        val cleanNim = nim.trim()
+        val cleanProdi = studyProgram.trim()
+        val resolvedEmail = resolveStudentEmail(cleanNim, email)
+        val values = ContentValues().apply {
+            put("email", resolvedEmail)
+            put("full_name", cleanName)
+            put("nim", cleanNim)
+            put("study_program", cleanProdi)
+        }
+        db.update("students", values, "id = ?", arrayOf(studentId))
+        return StudentDto(
+            id = studentId,
+            email = resolvedEmail,
+            fullName = cleanName,
+            nim = cleanNim,
+            studyProgram = cleanProdi,
+        )
+    }
+
+    override fun deleteStudent(studentId: String) {
+        writableDatabase.delete("students", "id = ?", arrayOf(studentId))
+    }
+
+    override fun getWorkspaceSnapshot(studentId: String): WorkspaceSnapshot {
         val db = readableDatabase
         val project = db.rawQuery(
             "SELECT id, student_id, title, academic_year, chapters_config FROM thesis_projects WHERE student_id = ? ORDER BY created_at DESC LIMIT 1",
@@ -308,12 +345,40 @@ class SqliteBimbinganStore(context: Context, dbName: String = DB_NAME) :
             } else {
                 null
             }
-        } ?: return ProjectCurrentResponse()
+        } ?: return WorkspaceSnapshot()
 
         val advisors = getAdvisorsInternal(db, project.id)
-        val sessions = getSessions(project.id)
+        val projectLinks = getProjectReferenceLinksInternal(db, project.id)
+        val references = getReferencesInternal(db, project.id, projectLinks)
+        val refsById = references.associateBy { it.id }
+        val linksByRevisionId = projectLinks.groupBy(keySelector = { it.first }, valueTransform = { it.second })
+        val revisionsBySession = getRevisionsGroupedBySessionInternal(db, project.id, refsById, linksByRevisionId)
+        val sessions = getSessionsInternal(
+            db = db,
+            projectId = project.id,
+            advisorsById = advisors.associateBy { it.id },
+            revisionsBySession = revisionsBySession,
+            advisorId = null,
+            chapter = null,
+            status = null,
+        )
         val stats = buildProjectStats(project.chaptersConfig, sessions)
-        return ProjectCurrentResponse(project = project, advisors = advisors, stats = stats)
+        return WorkspaceSnapshot(
+            project = project,
+            advisors = advisors,
+            stats = stats,
+            sessions = sessions,
+            references = references,
+        )
+    }
+
+    override fun getCurrentProject(studentId: String): ProjectCurrentResponse {
+        val snapshot = getWorkspaceSnapshot(studentId)
+        return ProjectCurrentResponse(
+            project = snapshot.project,
+            advisors = snapshot.advisors,
+            stats = snapshot.stats,
+        )
     }
 
     override fun createProject(studentId: String, request: CreateProjectRequest): ThesisProjectDto {
@@ -356,21 +421,28 @@ class SqliteBimbinganStore(context: Context, dbName: String = DB_NAME) :
     }
 
     override fun createAdvisor(projectId: String, request: CreateAdvisorRequest): AdvisorDto {
+        val db = writableDatabase
+        val existingAdvisors = getAdvisorsInternal(db, projectId)
+        val cleanRole = request.role.trim()
+        val cleanName = request.name.trim()
+        val cleanNip = request.nidnNip?.trim()?.takeIf { it.isNotEmpty() }
+        validateAdvisorCreation(existingAdvisors, cleanRole)
+
         val id = UUID.randomUUID().toString()
         val values = ContentValues().apply {
             put("id", id)
             put("project_id", projectId)
-            put("role", request.role.trim())
-            put("name", request.name.trim())
-            put("nidn_nip", request.nidnNip?.trim()?.takeIf { it.isNotEmpty() })
+            put("role", cleanRole)
+            put("name", cleanName)
+            put("nidn_nip", cleanNip)
         }
-        writableDatabase.insertOrThrow("advisors", null, values)
+        db.insertOrThrow("advisors", null, values)
         return AdvisorDto(
             id = id,
             projectId = projectId,
-            role = request.role.trim(),
-            name = request.name.trim(),
-            nidnNip = request.nidnNip?.trim()?.takeIf { it.isNotEmpty() },
+            role = cleanRole,
+            name = cleanName,
+            nidnNip = cleanNip,
         )
     }
 
@@ -378,8 +450,12 @@ class SqliteBimbinganStore(context: Context, dbName: String = DB_NAME) :
         val db = writableDatabase
         val existing = getAdvisorByIdInternal(db, advisorId)
             ?: throw ApiException(404, "Data dosen pembimbing tidak ditemukan.")
+        val nextRole = request.role?.trim()?.takeIf { it.isNotEmpty() } ?: existing.role
+        val projectAdvisors = getAdvisorsInternal(db, existing.projectId)
+        validateAdvisorRoleUpdate(projectAdvisors, advisorId, nextRole)
+
         val updated = existing.copy(
-            role = request.role?.trim()?.takeIf { it.isNotEmpty() } ?: existing.role,
+            role = nextRole,
             name = request.name?.trim()?.takeIf { it.isNotEmpty() } ?: existing.name,
             nidnNip = if (request.nidnNip != null) request.nidnNip?.trim()?.takeIf { it.isNotEmpty() } else existing.nidnNip,
         )
@@ -399,8 +475,30 @@ class SqliteBimbinganStore(context: Context, dbName: String = DB_NAME) :
     override fun getSessions(projectId: String, advisorId: String?, chapter: String?, status: String?): List<SupervisionSessionDto> {
         val db = readableDatabase
         val advisorsById = getAdvisorsInternal(db, projectId).associateBy { it.id }
-        val refsById = getReferences(projectId).associateBy { it.id }
+        val projectLinks = getProjectReferenceLinksInternal(db, projectId)
+        val refsById = getReferencesInternal(db, projectId, projectLinks).associateBy { it.id }
+        val linksByRevisionId = projectLinks.groupBy(keySelector = { it.first }, valueTransform = { it.second })
+        val revisionsBySession = getRevisionsGroupedBySessionInternal(db, projectId, refsById, linksByRevisionId)
+        return getSessionsInternal(
+            db = db,
+            projectId = projectId,
+            advisorsById = advisorsById,
+            revisionsBySession = revisionsBySession,
+            advisorId = advisorId,
+            chapter = chapter,
+            status = status,
+        )
+    }
 
+    private fun getSessionsInternal(
+        db: SQLiteDatabase,
+        projectId: String,
+        advisorsById: Map<String, AdvisorDto>,
+        revisionsBySession: Map<String, List<RevisionItemDto>>,
+        advisorId: String?,
+        chapter: String?,
+        status: String?,
+    ): List<SupervisionSessionDto> {
         val whereClauses = mutableListOf("project_id = ?")
         val args = mutableListOf(projectId)
         if (!advisorId.isNullOrBlank()) {
@@ -438,7 +536,6 @@ class SqliteBimbinganStore(context: Context, dbName: String = DB_NAME) :
                 val latestLog = if (latestDecision != null) {
                     ApprovalLogDto(
                         id = "log-$id",
-                        approvalTokenId = "local-$id",
                         decision = latestDecision,
                         advisorNote = c.getString(9),
                         decidedAt = c.getString(10) ?: "",
@@ -446,7 +543,6 @@ class SqliteBimbinganStore(context: Context, dbName: String = DB_NAME) :
                 } else {
                     null
                 }
-                val revisions = getRevisionsForSessionInternal(db, id, refsById)
                 sessions.add(
                     SupervisionSessionDto(
                         id = id,
@@ -459,8 +555,7 @@ class SqliteBimbinganStore(context: Context, dbName: String = DB_NAME) :
                         chapterFocus = c.getString(5),
                         summaryNotes = c.getString(6),
                         approvalStatus = approvalStatus,
-                        revisions = revisions,
-                        activeLinks = emptyList(),
+                        revisions = revisionsBySession[id] ?: emptyList(),
                         latestApproval = latestLog,
                     ),
                 )
@@ -632,10 +727,15 @@ class SqliteBimbinganStore(context: Context, dbName: String = DB_NAME) :
 
     override fun getReferences(projectId: String): List<JournalReferenceDto> {
         val db = readableDatabase
-        val linksByRefId = mutableMapOf<String, MutableList<String>>()
+        val projectLinks = getProjectReferenceLinksInternal(db, projectId)
+        return getReferencesInternal(db, projectId, projectLinks)
+    }
+
+    private fun getProjectReferenceLinksInternal(db: SQLiteDatabase, projectId: String): List<Pair<String, String>> {
+        val links = mutableListOf<Pair<String, String>>()
         db.rawQuery(
             """
-            SELECT l.journal_reference_id, l.revision_item_id
+            SELECT l.revision_item_id, l.journal_reference_id
             FROM revision_reference_links l
             JOIN journal_references r ON r.id = l.journal_reference_id
             WHERE r.project_id = ?
@@ -643,10 +743,18 @@ class SqliteBimbinganStore(context: Context, dbName: String = DB_NAME) :
             arrayOf(projectId),
         ).use { c ->
             while (c.moveToNext()) {
-                linksByRefId.getOrPut(c.getString(0)) { mutableListOf() }.add(c.getString(1))
+                links.add(c.getString(0) to c.getString(1))
             }
         }
+        return links
+    }
 
+    private fun getReferencesInternal(
+        db: SQLiteDatabase,
+        projectId: String,
+        projectLinks: List<Pair<String, String>>,
+    ): List<JournalReferenceDto> {
+        val linksByRefId = projectLinks.groupBy(keySelector = { it.second }, valueTransform = { it.first })
         val refs = mutableListOf<JournalReferenceDto>()
         db.rawQuery(
             """
@@ -868,36 +976,31 @@ class SqliteBimbinganStore(context: Context, dbName: String = DB_NAME) :
         return getSessions(projectId).firstOrNull { it.id == sessionId }
     }
 
-    private fun getRevisionsForSessionInternal(
+    private fun getRevisionsGroupedBySessionInternal(
         db: SQLiteDatabase,
-        sessionId: String,
+        projectId: String,
         refsById: Map<String, JournalReferenceDto>,
-    ): List<RevisionItemDto> {
-        val list = mutableListOf<RevisionItemDto>()
+        linksByRevisionId: Map<String, List<String>>,
+    ): Map<String, List<RevisionItemDto>> {
+        val grouped = mutableMapOf<String, MutableList<RevisionItemDto>>()
         db.rawQuery(
             """
-            SELECT id, session_id, chapter, description, priority, status, student_progress_note
-            FROM revision_items
-            WHERE session_id = ?
-            ORDER BY rowid ASC
+            SELECT r.id, r.session_id, r.chapter, r.description, r.priority, r.status, r.student_progress_note
+            FROM revision_items r
+            JOIN supervision_sessions s ON s.id = r.session_id
+            WHERE s.project_id = ?
+            ORDER BY r.rowid ASC
             """.trimIndent(),
-            arrayOf(sessionId),
+            arrayOf(projectId),
         ).use { c ->
             while (c.moveToNext()) {
                 val revId = c.getString(0)
-                val linkedRefs = mutableListOf<JournalReferenceDto>()
-                db.rawQuery(
-                    "SELECT journal_reference_id FROM revision_reference_links WHERE revision_item_id = ?",
-                    arrayOf(revId),
-                ).use { lc ->
-                    while (lc.moveToNext()) {
-                        refsById[lc.getString(0)]?.let(linkedRefs::add)
-                    }
-                }
-                list.add(
+                val sessionId = c.getString(1)
+                val linkedRefs = linksByRevisionId[revId].orEmpty().mapNotNull { refsById[it] }
+                grouped.getOrPut(sessionId) { mutableListOf() }.add(
                     RevisionItemDto(
                         id = revId,
-                        sessionId = c.getString(1),
+                        sessionId = sessionId,
                         chapter = c.getString(2),
                         description = c.getString(3),
                         priority = RevisionPriority.fromLabel(c.getString(4)) ?: RevisionPriority.MEDIUM,
@@ -908,7 +1011,7 @@ class SqliteBimbinganStore(context: Context, dbName: String = DB_NAME) :
                 )
             }
         }
-        return list
+        return grouped
     }
 
     private fun getRevisionByIdInternal(db: SQLiteDatabase, revisionId: String): RevisionItemDto? = db.rawQuery(
@@ -939,6 +1042,39 @@ class SqliteBimbinganStore(context: Context, dbName: String = DB_NAME) :
     }
 }
 
+internal fun resolveStudentEmail(cleanNim: String, email: String?): String = email?.trim()?.takeIf { it.isNotEmpty() }
+    ?: "${cleanNim.lowercase().replace(Regex("[^a-z0-9]"), "")}@mahasiswa.local"
+
+internal fun validateAdvisorCreation(existingAdvisors: List<AdvisorDto>, cleanRole: String) {
+    if (existingAdvisors.size >= BimbinganConstants.MAX_ADVISORS_PER_PROJECT) {
+        throw ApiException(
+            statusCode = 400,
+            message = "Maksimal ${BimbinganConstants.MAX_ADVISORS_PER_PROJECT} dosen pembimbing per proyek Tugas Akhir.",
+            code = "MAX_ADVISORS_REACHED",
+        )
+    }
+    if (existingAdvisors.any { it.role.equals(cleanRole, ignoreCase = true) }) {
+        throw ApiException(
+            statusCode = 409,
+            message = "Peran $cleanRole sudah terdaftar. Pilih peran lain atau ubah dosen yang ada.",
+            code = "DUPLICATE_ADVISOR_ROLE",
+        )
+    }
+}
+
+internal fun validateAdvisorRoleUpdate(projectAdvisors: List<AdvisorDto>, advisorId: String, nextRole: String) {
+    val conflict = projectAdvisors.any {
+        it.id != advisorId && it.role.equals(nextRole, ignoreCase = true)
+    }
+    if (conflict) {
+        throw ApiException(
+            statusCode = 409,
+            message = "Peran $nextRole sudah dipakai oleh dosen pembimbing lain.",
+            code = "DUPLICATE_ADVISOR_ROLE",
+        )
+    }
+}
+
 internal fun buildProjectStats(chapters: List<String>, sessions: List<SupervisionSessionDto>): ProjectStatsDto {
     val allRevisions = sessions.flatMap { it.revisions }
     val completedRevisions = allRevisions.count { it.status.isDone }
@@ -960,148 +1096,4 @@ internal fun buildProjectStats(chapters: List<String>, sessions: List<Supervisio
         completedRevisions = completedRevisions,
         byChapter = byChapter,
     )
-}
-
-internal fun seedDemoDataIntoStore(store: LocalBimbinganStore): StudentDto {
-    val student = store.createStudent(
-        fullName = "Raka Pratama (Demo)",
-        nim = "21051204012",
-        studyProgram = "Teknik Informatika",
-        email = "raka.pratama@mahasiswa.ac.id",
-    )
-    val project = store.createProject(
-        studentId = student.id,
-        request = CreateProjectRequest(
-            title = "Pengembangan Aplikasi Bimbingan Tugas Akhir Berbasis Android Offline-First dengan Integrasi DOI Crossref",
-            academicYear = "2025/2026",
-            chaptersConfig = BimbinganConstants.DEFAULT_CHAPTERS,
-        ),
-    )
-    val p1 = store.createAdvisor(
-        project.id,
-        CreateAdvisorRequest(
-            role = BimbinganConstants.ADVISOR_ROLE_1,
-            name = "Dr. Sari Wulandari, M.Kom.",
-            nidnNip = "198104122006042001",
-        ),
-    )
-    val p2 = store.createAdvisor(
-        project.id,
-        CreateAdvisorRequest(
-            role = BimbinganConstants.ADVISOR_ROLE_2,
-            name = "Ir. Budi Santoso, M.T.",
-            nidnNip = "198509202010121003",
-        ),
-    )
-
-    val ref1 = store.createReference(
-        project.id,
-        CreateReferenceRequest(
-            doi = "10.1038/s41586-021-03292-x",
-            title = "Highly accurate protein structure prediction with AlphaFold",
-            authors = listOf(
-                JournalAuthorDto(given = "John", family = "Jumper"),
-                JournalAuthorDto(given = "Richard", family = "Evans"),
-                JournalAuthorDto(given = "Alexander", family = "Pritzel"),
-            ),
-            containerTitle = "Nature",
-            publishedYear = 2021,
-            isManual = false,
-        ),
-    )
-    val ref2 = store.createReference(
-        project.id,
-        CreateReferenceRequest(
-            doi = null,
-            title = "Metode Penelitian Kuantitatif, Kualitatif, dan R&D",
-            authors = listOf(JournalAuthorDto(name = "Sugiyono")),
-            containerTitle = "Alfabeta Bandung",
-            publishedYear = 2023,
-            isManual = true,
-        ),
-    )
-
-    // Sesi 1: Diterima (ACC)
-    val s1 = store.createSession(
-        project.id,
-        CreateSessionRequest(
-            advisorId = p1.id,
-            sessionDate = "2026-04-14",
-            method = SessionMethod.OFFLINE,
-            chapterFocus = "Bab 1 Pendahuluan",
-            summaryNotes = "Latar belakang dan rumusan masalah sudah tajam; perjelas batasan aplikasi offline-first.",
-        ),
-    )
-    val r1 = store.createRevision(
-        s1.id,
-        CreateRevisionRequest(
-            chapter = "Bab 1 Pendahuluan",
-            description = "Tambahkan poin batasan bahwa konfirmasi ACC bersifat internal dan pengesahan resmi tetap memakai TTD basah PDF.",
-            priority = RevisionPriority.MEDIUM,
-            status = RevisionStatus.COMPLETED,
-            studentProgressNote = "Sudah ditambahkan pada Sub-bab 1.3 Batasan Masalah.",
-        ),
-    )
-    store.recordSessionDecision(
-        sessionId = s1.id,
-        status = ApprovalStatus.APPROVED,
-        advisorNote = "Bab 1 sudah sesuai, silakan lanjut ke penyusunan Bab 2 Tinjauan Pustaka.",
-    )
-
-    // Sesi 2: Perlu Perbaikan
-    val s2 = store.createSession(
-        project.id,
-        CreateSessionRequest(
-            advisorId = p1.id,
-            sessionDate = "2026-04-28",
-            method = SessionMethod.ONLINE,
-            chapterFocus = "Bab 2 Tinjauan Pustaka",
-            summaryNotes = "Perkuat tinjauan pustaka dengan rujukan jurnal bereputasi ber-DOI " +
-                "dan lengkapi perbandingan penelitian terdahulu.",
-        ),
-    )
-    val r2 = store.createRevision(
-        s2.id,
-        CreateRevisionRequest(
-            chapter = "Bab 2 Tinjauan Pustaka",
-            description = "Tautkan minimal 2 jurnal DOI Crossref terbaru sebagai landasan teori dan lengkapi tabel perbandingan.",
-            priority = RevisionPriority.HIGH,
-            status = RevisionStatus.IN_PROGRESS,
-            studentProgressNote = "Sudah menautkan jurnal dari Crossref, sedang menyusun tabel matriks perbandingan.",
-        ),
-    )
-    store.linkReferenceToRevision(r2.id, LinkReferenceRequest(journalReferenceId = ref1.id))
-    store.recordSessionDecision(
-        sessionId = s2.id,
-        status = ApprovalStatus.NEEDS_REVISION,
-        advisorNote = "Mohon lengkapi tabel matriks perbandingan 5 penelitian terdahulu sebelum ACC Bab 2.",
-    )
-
-    // Sesi 3: Menunggu Konfirmasi Dosen
-    val s3 = store.createSession(
-        project.id,
-        CreateSessionRequest(
-            advisorId = p2.id,
-            sessionDate = "2026-05-06",
-            method = SessionMethod.ASYNC,
-            chapterFocus = "Bab 3 Metodologi Penelitian",
-            summaryNotes = "Review diagram arsitektur lokal SQLite, alur sinkronisasi cache Crossref, serta skenario pengujian unit.",
-        ),
-    )
-    val r3 = store.createRevision(
-        s3.id,
-        CreateRevisionRequest(
-            chapter = "Bab 3 Metodologi Penelitian",
-            description = "Jelaskan skema penyimpanan SQLite lokal dan strategi caching Crossref 30 hari pada diagram alur.",
-            priority = RevisionPriority.HIGH,
-            status = RevisionStatus.COMPLETED,
-            studentProgressNote = "Diagram alur ERD dan flowchart cache Crossref sudah ditambahkan di Bab 3.2.",
-        ),
-    )
-    store.linkReferenceToRevision(r3.id, LinkReferenceRequest(journalReferenceId = ref2.id))
-    store.recordSessionDecision(sessionId = s3.id, status = ApprovalStatus.WAITING)
-
-    // Silence unused variable warning while keeping r1 linked semantically
-    check(r1.id.isNotBlank())
-    return student
 }

@@ -56,12 +56,3 @@ data class RevisionReferenceLinkDto(
     @SerialName("journal_reference_id") val journalReferenceId: String,
     @SerialName("context_note") val contextNote: String? = null,
 )
-
-@Serializable
-data class ReferencesListResponse(val references: List<JournalReferenceDto>)
-
-@Serializable
-data class ReferenceResponse(val reference: JournalReferenceDto)
-
-@Serializable
-data class ReferenceLinkResponse(val link: RevisionReferenceLinkDto)

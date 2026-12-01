@@ -64,9 +64,3 @@ data class ProjectCurrentResponse(
     val advisors: List<AdvisorDto> = emptyList(),
     val stats: ProjectStatsDto = ProjectStatsDto(),
 )
-
-@Serializable
-data class ProjectResponse(val project: ThesisProjectDto)
-
-@Serializable
-data class AdvisorResponse(val advisor: AdvisorDto)

@@ -5,12 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import com.bimbinganta.shared.model.BimbinganConstants
 import com.bimbinganta.shared.model.JournalAuthorDto
-import com.bimbinganta.shared.model.StudentDto
-import com.bimbinganta.shared.model.SupervisionSessionDto
-import com.bimbinganta.shared.model.ThesisProjectDto
-import com.bimbinganta.shared.util.DoiNormalizer
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -107,59 +102,6 @@ object FormatUtils {
             }
     }
 
-    /**
-     * Builds a polite, structured Indonesian WhatsApp summary message for a supervision session
-     * including thesis context, revision items, student progress notes, and linked DOI journals.
-     */
-    fun buildSessionSummaryWhatsappMessage(student: StudentDto, project: ThesisProjectDto?, session: SupervisionSessionDto): String {
-        val greeting = if (session.advisorName.isNotBlank()) {
-            "Yth. ${session.advisorName},"
-        } else {
-            "Yth. Bapak/Ibu Dosen Pembimbing,"
-        }
-        val thesisLine = project?.title?.takeIf { it.isNotBlank() }?.let { "Judul TA: $it\n" } ?: ""
-        val revisionsSection = if (session.revisions.isEmpty()) {
-            "Ringkasan Arahan:\n${session.summaryNotes}"
-        } else {
-            buildString {
-                appendLine("Ringkasan Progres Revisi (${session.revisions.count { it.status.isDone }}/${session.revisions.size} selesai):")
-                session.revisions.forEachIndexed { idx, rev ->
-                    appendLine("${idx + 1}. [${rev.status.label}] (${rev.chapter}) ${rev.description}")
-                    if (!rev.studentProgressNote.isNullOrBlank()) {
-                        appendLine("   Catatan perbaikan: ${rev.studentProgressNote}")
-                    }
-                    if (rev.references.isNotEmpty()) {
-                        rev.references.forEach { ref ->
-                            val doiLink = ref.doi?.let(DoiNormalizer::toUrl)?.takeIf { it.isNotEmpty() }
-                            val yearText = ref.publishedYear?.let { " ($it)" } ?: ""
-                            if (doiLink != null) {
-                                appendLine("   Rujukan: ${ref.title}$yearText — $doiLink")
-                            } else {
-                                appendLine("   Rujukan: ${ref.title}$yearText")
-                            }
-                        }
-                    }
-                }
-            }.trimEnd()
-        }
-
-        return """
-            $greeting
-
-            Mohon izin menyampaikan laporan progres revisi bimbingan Tugas Akhir:
-            Mahasiswa: ${student.fullName} (NIM: ${student.nim} — ${student.studyProgram})
-            ${thesisLine}Sesi Bimbingan: ${formatDateId(session.sessionDate)} (${session.method.label})
-            Fokus Bab: ${session.chapterFocus}
-
-            $revisionsSection
-
-            Mohon arahan Bapak/Ibu apakah progres revisi di atas sudah sesuai (ACC) atau masih ada bagian yang perlu diperbaiki.
-            Catatan: ${BimbinganConstants.APPROVAL_DISCLAIMER}
-
-            Terima kasih banyak atas waktu dan bimbingan Bapak/Ibu.
-        """.trimIndent()
-    }
-
     fun isDateInRange(sessionDate: String, from: String?, to: String?): Boolean {
         val target = runCatching { LocalDate.parse(sessionDate.take(10)) }.getOrNull() ?: return true
         val start = from?.trim()?.takeIf { it.isNotEmpty() }?.let {
@@ -181,34 +123,6 @@ object FormatUtils {
     fun copyToClipboard(context: Context, label: String, text: String) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
         clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
-    }
-
-    fun shareText(context: Context, text: String, chooserTitle: String = "Bagikan") {
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, text)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        context.startActivity(
-            Intent.createChooser(intent, chooserTitle).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            },
-        )
-    }
-
-    fun shareToWhatsAppOrChooser(context: Context, text: String) {
-        val waIntent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            setPackage("com.whatsapp")
-            putExtra(Intent.EXTRA_TEXT, text)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        val resolved = waIntent.resolveActivity(context.packageManager)
-        if (resolved != null) {
-            context.startActivity(waIntent)
-        } else {
-            shareText(context, text, "Bagikan Ringkasan Bimbingan ke Dosen")
-        }
     }
 
     fun openExternalUrl(context: Context, rawUrl: String) {

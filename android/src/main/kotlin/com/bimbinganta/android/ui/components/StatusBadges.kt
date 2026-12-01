@@ -10,13 +10,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CloudDone
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.EditNote
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.outlined.HourglassTop
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
@@ -37,7 +31,6 @@ import com.bimbinganta.android.ui.theme.BimbinganThemeTokens
 import com.bimbinganta.shared.model.ApprovalStatus
 import com.bimbinganta.shared.model.RevisionPriority
 import com.bimbinganta.shared.model.RevisionStatus
-import com.bimbinganta.shared.model.SessionMethod
 
 fun ApprovalStatus.compactLabel(): String = when (this) {
     ApprovalStatus.DRAFT -> "Draf"
@@ -132,83 +125,8 @@ fun StatusDotLabel(
 fun approvalDotColor(status: ApprovalStatus): Color = statusColorForApproval(status, MaterialTheme.colorScheme, BimbinganThemeTokens.colors)
 
 @Composable
-fun revisionDotColor(status: RevisionStatus): Color = statusColorForRevision(status, MaterialTheme.colorScheme, BimbinganThemeTokens.colors)
-
-@Composable
 fun priorityDotColor(priority: RevisionPriority): Color =
     statusColorForPriority(priority, MaterialTheme.colorScheme, BimbinganThemeTokens.colors)
-
-@Composable
-fun ApprovalStatusBadge(status: ApprovalStatus, modifier: Modifier = Modifier) {
-    val semantic = BimbinganThemeTokens.colors
-    val scheme = MaterialTheme.colorScheme
-    val (bg, fg, icon) = when (status) {
-        ApprovalStatus.DRAFT -> Triple(
-            scheme.secondaryContainer,
-            scheme.onSecondaryContainer,
-            Icons.Outlined.EditNote,
-        )
-        ApprovalStatus.WAITING -> Triple(
-            semantic.warningContainer,
-            semantic.onWarningContainer,
-            Icons.Outlined.HourglassTop,
-        )
-        ApprovalStatus.NEEDS_REVISION -> Triple(
-            scheme.errorContainer,
-            scheme.onErrorContainer,
-            Icons.Outlined.ErrorOutline,
-        )
-        ApprovalStatus.APPROVED -> Triple(
-            semantic.successContainer,
-            semantic.onSuccessContainer,
-            Icons.Outlined.CheckCircle,
-        )
-    }
-    StatusPill(text = status.label, containerColor = bg, contentColor = fg, icon = icon, modifier = modifier)
-}
-
-@Composable
-fun RevisionStatusBadge(status: RevisionStatus, modifier: Modifier = Modifier) {
-    val semantic = BimbinganThemeTokens.colors
-    val scheme = MaterialTheme.colorScheme
-    val (bg, fg) = when (status) {
-        RevisionStatus.NOT_STARTED -> scheme.secondaryContainer to scheme.onSecondaryContainer
-        RevisionStatus.IN_PROGRESS -> semantic.infoContainer to semantic.onInfoContainer
-        RevisionStatus.COMPLETED -> scheme.primaryContainer to scheme.onPrimaryContainer
-        RevisionStatus.NEEDS_REWORK -> scheme.errorContainer to scheme.onErrorContainer
-        RevisionStatus.ACCEPTED -> semantic.successContainer to semantic.onSuccessContainer
-    }
-    StatusPill(text = status.label, containerColor = bg, contentColor = fg, modifier = modifier)
-}
-
-@Composable
-fun PriorityBadge(priority: RevisionPriority, modifier: Modifier = Modifier) {
-    val semantic = BimbinganThemeTokens.colors
-    val scheme = MaterialTheme.colorScheme
-    val (bg, fg) = when (priority) {
-        RevisionPriority.HIGH -> scheme.errorContainer to scheme.onErrorContainer
-        RevisionPriority.MEDIUM -> semantic.warningContainer to semantic.onWarningContainer
-        RevisionPriority.LOW -> scheme.secondaryContainer to scheme.onSecondaryContainer
-    }
-    StatusPill(
-        text = "Prioritas ${priority.label}",
-        containerColor = bg,
-        contentColor = fg,
-        icon = Icons.Outlined.Flag,
-        modifier = modifier,
-    )
-}
-
-@Composable
-fun MethodBadge(method: SessionMethod, modifier: Modifier = Modifier) {
-    val semantic = BimbinganThemeTokens.colors
-    StatusPill(
-        text = method.label,
-        containerColor = semantic.infoContainer,
-        contentColor = semantic.onInfoContainer,
-        modifier = modifier,
-    )
-}
 
 @Composable
 fun SourceBadge(source: String, isManual: Boolean = false, modifier: Modifier = Modifier) {
@@ -238,15 +156,4 @@ fun SourceBadge(source: String, isManual: Boolean = false, modifier: Modifier = 
             modifier = modifier,
         )
     }
-}
-
-@Composable
-fun ChapterTag(chapter: String, modifier: Modifier = Modifier) {
-    StatusPill(
-        text = chapter,
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        icon = Icons.Outlined.Description,
-        modifier = modifier,
-    )
 }

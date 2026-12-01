@@ -89,17 +89,8 @@ class JournalsViewModel(private val repository: BimbinganRepository) : ViewModel
         _uiState.update { it.copy(errorMessage = null, infoMessage = null) }
     }
 
-    fun loadReferences(projectId: String) {
-        viewModelScope.launch {
-            try {
-                val refs = repository.getReferences(projectId)
-                _uiState.update { it.copy(references = refs) }
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(errorMessage = e.message ?: "Gagal memuat pustaka referensi TA.")
-                }
-            }
-        }
+    fun syncReferences(refs: List<JournalReferenceDto>) {
+        _uiState.update { it.copy(references = refs) }
     }
 
     fun searchByDoi() {

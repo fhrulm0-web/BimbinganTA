@@ -22,7 +22,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
@@ -32,10 +31,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -57,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bimbinganta.android.ui.components.BimbinganTopBar
+import com.bimbinganta.android.ui.components.ChapterDropdownField
 import com.bimbinganta.android.ui.components.ConfirmDeleteDialog
 import com.bimbinganta.android.ui.components.DisclaimerBanner
 import com.bimbinganta.android.ui.components.EmptyStateCard
@@ -76,13 +72,10 @@ import com.bimbinganta.shared.model.RevisionItemDto
 import com.bimbinganta.shared.model.RevisionPriority
 import com.bimbinganta.shared.model.RevisionStatus
 import com.bimbinganta.shared.model.SessionMethod
-import com.bimbinganta.shared.model.StudentDto
 import com.bimbinganta.shared.model.SupervisionSessionDto
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SessionDetailScreen(
-    student: StudentDto,
     session: SupervisionSessionDto?,
     workspaceState: WorkspaceUiState,
     onNavigateBack: () -> Unit,
@@ -116,7 +109,6 @@ fun SessionDetailScreen(
     onLinkReference: (revisionId: String, referenceId: String) -> Unit,
     onUnlinkReference: (revisionId: String, referenceId: String) -> Unit,
     onOpenJournalsTab: () -> Unit,
-    onShowSnackbar: (String) -> Unit,
 ) {
     if (session == null) {
         Scaffold(
@@ -228,12 +220,9 @@ fun SessionDetailScreen(
 
     if (showConfirmationSheet) {
         AdvisorConfirmationSheet(
-            student = student,
-            project = workspaceState.project,
             session = session,
             isMutating = workspaceState.isMutating,
             onRecordDecision = { status, note -> onRecordDecision(session.id, status, note) },
-            onShowSnackbar = onShowSnackbar,
             onDismiss = { showConfirmationSheet = false },
         )
     }
@@ -260,7 +249,7 @@ fun SessionDetailScreen(
                     IconButton(onClick = { showConfirmationSheet = true }) {
                         Icon(
                             imageVector = Icons.Outlined.HowToReg,
-                            contentDescription = "Konfirmasi Dosen",
+                            contentDescription = "Catat Hasil Dosen",
                             tint = MaterialTheme.colorScheme.primary,
                         )
                     }
@@ -358,12 +347,12 @@ fun SessionDetailScreen(
                         shape = MaterialTheme.shapes.small,
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.Send,
+                            imageVector = Icons.Outlined.HowToReg,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
                         )
                         Spacer(modifier = Modifier.size(8.dp))
-                        Text("Bagikan & Konfirmasi Dosen")
+                        Text("Catat Hasil Dosen")
                     }
                 }
             }
@@ -607,7 +596,6 @@ fun RevisionItemCard(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RevisionFormDialog(
     chapters: List<String>,
@@ -627,7 +615,6 @@ fun RevisionFormDialog(
     var priority by remember { mutableStateOf(initialRevision?.priority ?: RevisionPriority.MEDIUM) }
     var status by remember { mutableStateOf(initialRevision?.status ?: RevisionStatus.NOT_STARTED) }
     var progressNote by remember { mutableStateOf(initialRevision?.studentProgressNote ?: "") }
-    var chapterExpanded by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -637,38 +624,11 @@ fun RevisionFormDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                ExposedDropdownMenuBox(
-                    expanded = chapterExpanded,
-                    onExpandedChange = { chapterExpanded = !chapterExpanded },
-                ) {
-                    OutlinedTextField(
-                        value = selectedChapter,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Bab Terkait") },
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = chapterExpanded)
-                        },
-                        shape = MaterialTheme.shapes.small,
-                        modifier = Modifier
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                            .fillMaxWidth(),
-                    )
-                    ExposedDropdownMenu(
-                        expanded = chapterExpanded,
-                        onDismissRequest = { chapterExpanded = false },
-                    ) {
-                        chapters.forEach { ch ->
-                            DropdownMenuItem(
-                                text = { Text(ch) },
-                                onClick = {
-                                    selectedChapter = ch
-                                    chapterExpanded = false
-                                },
-                            )
-                        }
-                    }
-                }
+                ChapterDropdownField(
+                    chapters = chapters,
+                    selectedChapter = selectedChapter,
+                    onSelectChapter = { selectedChapter = it },
+                )
 
                 OutlinedTextField(
                     value = description,

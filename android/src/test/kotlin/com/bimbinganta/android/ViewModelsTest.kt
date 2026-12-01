@@ -3,7 +3,6 @@ package com.bimbinganta.android
 import com.bimbinganta.android.data.BimbinganRepository
 import com.bimbinganta.android.data.CrossrefDirectClient
 import com.bimbinganta.android.data.InMemoryBimbinganStore
-import com.bimbinganta.android.data.LocalBimbinganApi
 import com.bimbinganta.android.data.LocalPdfGenerator
 import com.bimbinganta.android.data.SessionPreferences
 import com.bimbinganta.android.viewmodel.AuthViewModel
@@ -26,7 +25,6 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -43,8 +41,6 @@ import kotlin.test.assertTrue
 
 class InMemorySessionPreferences(initialStudentId: String? = null) : SessionPreferences {
     private val studentIdState = MutableStateFlow(initialStudentId)
-
-    override val activeStudentIdFlow: Flow<String?> = studentIdState
 
     override suspend fun getActiveStudentId(): String? = studentIdState.value
 
@@ -97,9 +93,8 @@ class ViewModelsTest {
             },
         )
         val crossref = CrossrefDirectClient(store, engine, retryDelayMillis = {})
-        val api = LocalBimbinganApi(store, crossref, testDispatcher)
         val prefs = InMemorySessionPreferences()
-        return BimbinganRepository(api, prefs) to prefs
+        return BimbinganRepository(store, crossref, prefs, testDispatcher) to prefs
     }
 
     @Test
@@ -133,6 +128,37 @@ class ViewModelsTest {
         advanceUntilIdle()
         assertTrue(vm.uiState.value.student?.fullName?.contains("Demo") == true)
         assertEquals(2, vm.uiState.value.existingProfiles.size)
+
+        // Update active student profile
+        val activeId = vm.uiState.value.student!!.id
+        vm.updateProfile(activeId, "Raka Revisi", "21051204999", "Sistem Informasi", "raka@kampus.ac.id")
+        advanceUntilIdle()
+        assertEquals("Raka Revisi", vm.uiState.value.student?.fullName)
+        assertEquals("21051204999", vm.uiState.value.student?.nim)
+        assertEquals("raka@kampus.ac.id", vm.uiState.value.student?.email)
+
+        // Delete active student profile clears active session
+        vm.deleteProfile(activeId)
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.student)
+        assertNull(prefs.getActiveStudentId())
+        assertEquals(1, vm.uiState.value.existingProfiles.size)
+    }
+
+    @Test
+    fun `MainWorkspaceViewModel blocks adding more than 2 advisors`() = runTest(testDispatcher) {
+        val (repo, _) = buildRepo()
+        val demoStudent = repo.seedDemoProfile()
+        val vm = MainWorkspaceViewModel(repo)
+
+        vm.loadWorkspace(demoStudent.id)
+        advanceUntilIdle()
+        assertEquals(2, vm.uiState.value.advisors.size)
+
+        vm.addAdvisor("Pembimbing 2", "Dr. Ketiga", null)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.errorMessage?.contains("Maksimal 2") == true)
+        assertEquals(2, vm.uiState.value.advisors.size)
     }
 
     @Test

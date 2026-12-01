@@ -140,13 +140,29 @@ fun BimbinganAppRoot(
         }
     }
 
-    // Sync references into JournalsViewModel whenever project loads or updates
-    LaunchedEffect(workspaceState.project?.id, workspaceState.references.size) {
-        workspaceState.project?.id?.let { projectId ->
-            journalsViewModel.loadReferences(projectId)
+    // Sync references into JournalsViewModel whenever workspace snapshot updates
+    LaunchedEffect(workspaceState.project?.id, workspaceState.references) {
+        if (workspaceState.project != null) {
+            journalsViewModel.syncReferences(workspaceState.references)
         }
     }
 
+    LaunchedEffect(authState.infoMessage, authState.student?.id) {
+        if (authState.student != null) {
+            authState.infoMessage?.let {
+                snackbarHostState.showSnackbar(it)
+                authViewModel.clearMessages()
+            }
+        }
+    }
+    LaunchedEffect(authState.errorMessage, authState.student?.id) {
+        if (authState.student != null) {
+            authState.errorMessage?.let {
+                snackbarHostState.showSnackbar(it)
+                authViewModel.clearMessages()
+            }
+        }
+    }
     LaunchedEffect(workspaceState.infoMessage) {
         workspaceState.infoMessage?.let {
             snackbarHostState.showSnackbar(it)
@@ -172,9 +188,13 @@ fun BimbinganAppRoot(
         AuthScreen(
             uiState = authState,
             onCreateProfile = authViewModel::createProfile,
+            onUpdateProfile = { studentId, fullName, nim, studyProgram, email ->
+                authViewModel.updateProfile(studentId, fullName, nim, studyProgram, email)
+            },
+            onDeleteProfile = authViewModel::deleteProfile,
             onSelectProfile = authViewModel::selectProfile,
             onSeedDemoData = authViewModel::seedDemoData,
-            onDismissError = authViewModel::clearError,
+            onDismissError = authViewModel::clearMessages,
         )
         return
     }
@@ -198,6 +218,9 @@ fun BimbinganAppRoot(
                     uiState = workspaceState,
                     isEditMode = false,
                     onNavigateBack = null,
+                    onUpdateStudent = { fullName, nim, studyProgram, email ->
+                        authViewModel.updateProfile(student.id, fullName, nim, studyProgram, email)
+                    },
                     onSaveProject = { title, year, chapters ->
                         workspaceViewModel.saveProject(title, year, chapters)
                     },
@@ -317,7 +340,6 @@ fun BimbinganAppRoot(
                 val sessionId = entry.arguments?.getString("sessionId").orEmpty()
                 val session = workspaceState.findSession(sessionId)
                 SessionDetailScreen(
-                    student = student,
                     session = session,
                     workspaceState = workspaceState,
                     onNavigateBack = { navController.popBackStack() },
@@ -336,7 +358,6 @@ fun BimbinganAppRoot(
                     },
                     onUnlinkReference = workspaceViewModel::unlinkReferenceFromRevision,
                     onOpenJournalsTab = { navigateToTab(BimbinganRoutes.JOURNALS) },
-                    onShowSnackbar = ::showSnackbar,
                 )
             }
 
@@ -437,6 +458,9 @@ fun BimbinganAppRoot(
                     uiState = workspaceState,
                     isEditMode = true,
                     onNavigateBack = { navController.popBackStack() },
+                    onUpdateStudent = { fullName, nim, studyProgram, email ->
+                        authViewModel.updateProfile(student.id, fullName, nim, studyProgram, email)
+                    },
                     onSaveProject = { title, year, chapters ->
                         workspaceViewModel.saveProject(title, year, chapters)
                     },

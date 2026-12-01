@@ -6,7 +6,6 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -15,8 +14,6 @@ private val Context.bimbinganDataStore: DataStore<Preferences> by preferencesDat
 )
 
 interface SessionPreferences {
-    val activeStudentIdFlow: Flow<String?>
-
     suspend fun getActiveStudentId(): String?
     suspend fun setActiveStudentId(studentId: String?)
     suspend fun clearSession()
@@ -26,11 +23,9 @@ class DataStoreSessionPreferences(private val context: Context) : SessionPrefere
 
     private val activeStudentKey = stringPreferencesKey("active_student_id")
 
-    override val activeStudentIdFlow: Flow<String?> = context.bimbinganDataStore.data.map { prefs ->
+    override suspend fun getActiveStudentId(): String? = context.bimbinganDataStore.data.map { prefs ->
         prefs[activeStudentKey]?.takeIf { it.isNotBlank() }
-    }
-
-    override suspend fun getActiveStudentId(): String? = activeStudentIdFlow.first()
+    }.first()
 
     override suspend fun setActiveStudentId(studentId: String?) {
         context.bimbinganDataStore.edit { prefs ->

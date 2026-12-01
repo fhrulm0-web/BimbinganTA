@@ -3,7 +3,6 @@ package com.bimbinganta.android.ui.screens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -27,12 +26,6 @@ import androidx.compose.material.icons.outlined.FilterAltOff
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -53,10 +46,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bimbinganta.android.ui.components.BimbinganTopBar
-import com.bimbinganta.android.ui.components.CompactDropdownFilter
+import com.bimbinganta.android.ui.components.ChapterDropdownField
 import com.bimbinganta.android.ui.components.EmptyStateCard
 import com.bimbinganta.android.ui.components.ErrorBanner
 import com.bimbinganta.android.ui.components.FilterChipStrip
+import com.bimbinganta.android.ui.components.FilterDropdownChip
 import com.bimbinganta.android.ui.components.StatusDotLabel
 import com.bimbinganta.android.ui.components.approvalDotColor
 import com.bimbinganta.android.ui.components.compactLabel
@@ -89,9 +83,6 @@ fun SessionsScreen(
     onDismissError: () -> Unit,
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
-    var advisorMenuExpanded by remember { mutableStateOf(false) }
-    var statusMenuExpanded by remember { mutableStateOf(false) }
-    var chapterMenuExpanded by remember { mutableStateOf(false) }
 
     if (openCreateDialogImmediately && !showCreateDialog) {
         showCreateDialog = true
@@ -166,92 +157,30 @@ fun SessionsScreen(
             // 1-Row Compact Filter Bar
             item {
                 FilterChipStrip(modifier = Modifier.padding(bottom = 8.dp)) {
-                    Box {
-                        CompactDropdownFilter(
-                            selectedLabel = selectedAdvisorName,
-                            isActive = uiState.sessionFilterAdvisorId != null,
-                            onClick = { advisorMenuExpanded = true },
-                        )
-                        DropdownMenu(
-                            expanded = advisorMenuExpanded,
-                            onDismissRequest = { advisorMenuExpanded = false },
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("Semua Pembimbing") },
-                                onClick = {
-                                    onFilterAdvisor(null)
-                                    advisorMenuExpanded = false
-                                },
-                            )
-                            uiState.advisors.forEach { advisor ->
-                                DropdownMenuItem(
-                                    text = { Text("${advisor.role} · ${advisor.name}") },
-                                    onClick = {
-                                        onFilterAdvisor(advisor.id)
-                                        advisorMenuExpanded = false
-                                    },
-                                )
-                            }
-                        }
-                    }
-
-                    Box {
-                        CompactDropdownFilter(
-                            selectedLabel = selectedStatusLabel,
-                            isActive = uiState.sessionFilterStatus != null,
-                            onClick = { statusMenuExpanded = true },
-                        )
-                        DropdownMenu(
-                            expanded = statusMenuExpanded,
-                            onDismissRequest = { statusMenuExpanded = false },
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("Semua Status") },
-                                onClick = {
-                                    onFilterStatus(null)
-                                    statusMenuExpanded = false
-                                },
-                            )
-                            ApprovalStatus.entries.forEach { status ->
-                                DropdownMenuItem(
-                                    text = { Text(status.label) },
-                                    onClick = {
-                                        onFilterStatus(status)
-                                        statusMenuExpanded = false
-                                    },
-                                )
-                            }
-                        }
-                    }
-
-                    Box {
-                        CompactDropdownFilter(
-                            selectedLabel = selectedChapterLabel,
-                            isActive = uiState.sessionFilterChapter != null,
-                            onClick = { chapterMenuExpanded = true },
-                        )
-                        DropdownMenu(
-                            expanded = chapterMenuExpanded,
-                            onDismissRequest = { chapterMenuExpanded = false },
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("Semua Bab") },
-                                onClick = {
-                                    onFilterChapter(null)
-                                    chapterMenuExpanded = false
-                                },
-                            )
-                            uiState.chapters.forEach { chapter ->
-                                DropdownMenuItem(
-                                    text = { Text(chapter) },
-                                    onClick = {
-                                        onFilterChapter(chapter)
-                                        chapterMenuExpanded = false
-                                    },
-                                )
-                            }
-                        }
-                    }
+                    FilterDropdownChip(
+                        label = selectedAdvisorName,
+                        isActive = uiState.sessionFilterAdvisorId != null,
+                        allOptionLabel = "Semua Pembimbing",
+                        options = uiState.advisors,
+                        optionLabel = { "${it.role} · ${it.name}" },
+                        onSelect = { onFilterAdvisor(it?.id) },
+                    )
+                    FilterDropdownChip(
+                        label = selectedStatusLabel,
+                        isActive = uiState.sessionFilterStatus != null,
+                        allOptionLabel = "Semua Status",
+                        options = ApprovalStatus.entries,
+                        optionLabel = { it.label },
+                        onSelect = onFilterStatus,
+                    )
+                    FilterDropdownChip(
+                        label = selectedChapterLabel,
+                        isActive = uiState.sessionFilterChapter != null,
+                        allOptionLabel = "Semua Bab",
+                        options = uiState.chapters,
+                        optionLabel = { it },
+                        onSelect = onFilterChapter,
+                    )
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
@@ -355,7 +284,6 @@ fun SessionsScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SessionFormDialog(
     advisors: List<AdvisorDto>,
@@ -411,7 +339,6 @@ fun SessionFormDialog(
     var summaryNotes by remember {
         mutableStateOf(initialSession?.summaryNotes ?: "")
     }
-    var chapterDropdownExpanded by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -455,38 +382,12 @@ fun SessionFormDialog(
                     }
                 }
 
-                ExposedDropdownMenuBox(
-                    expanded = chapterDropdownExpanded,
-                    onExpandedChange = { chapterDropdownExpanded = !chapterDropdownExpanded },
-                ) {
-                    OutlinedTextField(
-                        value = selectedChapter,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Bab Utama") },
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = chapterDropdownExpanded)
-                        },
-                        shape = MaterialTheme.shapes.small,
-                        modifier = Modifier
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                            .fillMaxWidth(),
-                    )
-                    ExposedDropdownMenu(
-                        expanded = chapterDropdownExpanded,
-                        onDismissRequest = { chapterDropdownExpanded = false },
-                    ) {
-                        chapters.forEach { ch ->
-                            DropdownMenuItem(
-                                text = { Text(ch) },
-                                onClick = {
-                                    selectedChapter = ch
-                                    chapterDropdownExpanded = false
-                                },
-                            )
-                        }
-                    }
-                }
+                ChapterDropdownField(
+                    chapters = chapters,
+                    selectedChapter = selectedChapter,
+                    onSelectChapter = { selectedChapter = it },
+                    label = "Bab Utama",
+                )
 
                 OutlinedTextField(
                     value = summaryNotes,

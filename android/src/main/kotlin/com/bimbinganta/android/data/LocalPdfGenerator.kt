@@ -44,7 +44,7 @@ class AndroidLocalPdfGenerator : LocalPdfGenerator {
         val contentWidth = pageWidth - margin * 2
 
         val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(30, 27, 75)
+            color = Color.rgb(30, 43, 88) // OxfordNavy (#1E2B58)
             textSize = 14f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
@@ -73,7 +73,7 @@ class AndroidLocalPdfGenerator : LocalPdfGenerator {
             style = Paint.Style.STROKE
         }
         val headerFillPaint = Paint().apply {
-            color = Color.rgb(224, 231, 255)
+            color = Color.rgb(227, 232, 246) // OxfordNavyContainer (#E3E8F6)
             style = Paint.Style.FILL
         }
 

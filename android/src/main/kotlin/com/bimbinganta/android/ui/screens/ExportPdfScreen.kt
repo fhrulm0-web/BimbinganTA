@@ -2,7 +2,6 @@ package com.bimbinganta.android.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,8 +19,6 @@ import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,10 +29,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -44,10 +37,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bimbinganta.android.data.PdfFileExporter
 import com.bimbinganta.android.ui.components.BimbinganTopBar
-import com.bimbinganta.android.ui.components.CompactDropdownFilter
 import com.bimbinganta.android.ui.components.DisclaimerBanner
 import com.bimbinganta.android.ui.components.EmptyStateCard
 import com.bimbinganta.android.ui.components.ErrorBanner
+import com.bimbinganta.android.ui.components.FilterDropdownChip
 import com.bimbinganta.android.ui.components.ScholarCard
 import com.bimbinganta.android.ui.components.StatusDotLabel
 import com.bimbinganta.android.ui.components.TonalSectionCard
@@ -81,8 +74,6 @@ fun ExportPdfScreen(
     val hasFilter = exportState.selectedAdvisorId != null ||
         exportState.fromDate.isNotBlank() ||
         exportState.toDate.isNotBlank()
-
-    var advisorMenuExpanded by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -118,37 +109,15 @@ fun ExportPdfScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(
+                        FilterDropdownChip(
+                            label = selectedAdvisor?.name ?: "Semua Pembimbing",
+                            isActive = exportState.selectedAdvisorId != null,
+                            allOptionLabel = "Semua Pembimbing",
+                            options = workspaceState.advisors,
+                            optionLabel = { "${it.role} · ${it.name}" },
+                            onSelect = { onSelectAdvisor(it?.id) },
                             modifier = Modifier.weight(1f),
-                            contentAlignment = Alignment.CenterStart,
-                        ) {
-                            CompactDropdownFilter(
-                                selectedLabel = selectedAdvisor?.name ?: "Semua Pembimbing",
-                                isActive = exportState.selectedAdvisorId != null,
-                                onClick = { advisorMenuExpanded = true },
-                            )
-                            DropdownMenu(
-                                expanded = advisorMenuExpanded,
-                                onDismissRequest = { advisorMenuExpanded = false },
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text("Semua Pembimbing") },
-                                    onClick = {
-                                        onSelectAdvisor(null)
-                                        advisorMenuExpanded = false
-                                    },
-                                )
-                                workspaceState.advisors.forEach { adv ->
-                                    DropdownMenuItem(
-                                        text = { Text("${adv.role} · ${adv.name}") },
-                                        onClick = {
-                                            onSelectAdvisor(adv.id)
-                                            advisorMenuExpanded = false
-                                        },
-                                    )
-                                }
-                            }
-                        }
+                        )
                         Text(
                             text = "${previewSessions.size} sesi",
                             style = MaterialTheme.typography.labelMedium.tabularNumbers(),

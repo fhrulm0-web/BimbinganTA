@@ -46,21 +46,11 @@ class CrossrefDirectClient(
         isLenient = true
     }
 
-    private val client: HttpClient = if (engine != null) {
-        HttpClient(engine) {
-            install(HttpTimeout) {
-                requestTimeoutMillis = TIMEOUT_MS
-                connectTimeoutMillis = TIMEOUT_MS
-                socketTimeoutMillis = TIMEOUT_MS
-            }
-        }
-    } else {
-        HttpClient(OkHttp) {
-            install(HttpTimeout) {
-                requestTimeoutMillis = TIMEOUT_MS
-                connectTimeoutMillis = TIMEOUT_MS
-                socketTimeoutMillis = TIMEOUT_MS
-            }
+    private val client: HttpClient = HttpClient(engine ?: OkHttp.create()) {
+        install(HttpTimeout) {
+            requestTimeoutMillis = TIMEOUT_MS
+            connectTimeoutMillis = TIMEOUT_MS
+            socketTimeoutMillis = TIMEOUT_MS
         }
     }
 

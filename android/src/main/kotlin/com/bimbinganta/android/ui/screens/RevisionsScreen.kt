@@ -1,7 +1,6 @@
 package com.bimbinganta.android.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,8 +13,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FilterAltOff
 import androidx.compose.material.icons.outlined.TaskAlt
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,11 +28,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.bimbinganta.android.ui.components.BimbinganTopBar
-import com.bimbinganta.android.ui.components.CompactDropdownFilter
 import com.bimbinganta.android.ui.components.ConfirmDeleteDialog
 import com.bimbinganta.android.ui.components.EmptyStateCard
 import com.bimbinganta.android.ui.components.ErrorBanner
 import com.bimbinganta.android.ui.components.FilterChipStrip
+import com.bimbinganta.android.ui.components.FilterDropdownChip
 import com.bimbinganta.android.ui.components.StatusDotLabel
 import com.bimbinganta.android.ui.theme.BimbinganThemeTokens
 import com.bimbinganta.android.ui.theme.tabularNumbers
@@ -70,10 +67,6 @@ fun RevisionsScreen(
     var editingRevision by remember { mutableStateOf<RevisionItemDto?>(null) }
     var revisionToDelete by remember { mutableStateOf<RevisionItemDto?>(null) }
     var revisionForRefPicker by remember { mutableStateOf<RevisionItemDto?>(null) }
-
-    var chapterMenuExpanded by remember { mutableStateOf(false) }
-    var priorityMenuExpanded by remember { mutableStateOf(false) }
-    var statusMenuExpanded by remember { mutableStateOf(false) }
 
     editingRevision?.let { rev ->
         RevisionFormDialog(
@@ -184,92 +177,30 @@ fun RevisionsScreen(
             // 1-Row Compact Filter Bar
             item {
                 FilterChipStrip(modifier = Modifier.padding(bottom = 8.dp)) {
-                    Box {
-                        CompactDropdownFilter(
-                            selectedLabel = selectedChapterLabel,
-                            isActive = uiState.revisionFilterChapter != null,
-                            onClick = { chapterMenuExpanded = true },
-                        )
-                        DropdownMenu(
-                            expanded = chapterMenuExpanded,
-                            onDismissRequest = { chapterMenuExpanded = false },
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("Semua Bab") },
-                                onClick = {
-                                    onFilterChapter(null)
-                                    chapterMenuExpanded = false
-                                },
-                            )
-                            uiState.chapters.forEach { ch ->
-                                DropdownMenuItem(
-                                    text = { Text(ch) },
-                                    onClick = {
-                                        onFilterChapter(ch)
-                                        chapterMenuExpanded = false
-                                    },
-                                )
-                            }
-                        }
-                    }
-
-                    Box {
-                        CompactDropdownFilter(
-                            selectedLabel = selectedPriorityLabel,
-                            isActive = uiState.revisionFilterPriority != null,
-                            onClick = { priorityMenuExpanded = true },
-                        )
-                        DropdownMenu(
-                            expanded = priorityMenuExpanded,
-                            onDismissRequest = { priorityMenuExpanded = false },
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("Semua Prioritas") },
-                                onClick = {
-                                    onFilterPriority(null)
-                                    priorityMenuExpanded = false
-                                },
-                            )
-                            RevisionPriority.entries.forEach { prio ->
-                                DropdownMenuItem(
-                                    text = { Text(prio.label) },
-                                    onClick = {
-                                        onFilterPriority(prio)
-                                        priorityMenuExpanded = false
-                                    },
-                                )
-                            }
-                        }
-                    }
-
-                    Box {
-                        CompactDropdownFilter(
-                            selectedLabel = selectedStatusLabel,
-                            isActive = uiState.revisionFilterStatus != null,
-                            onClick = { statusMenuExpanded = true },
-                        )
-                        DropdownMenu(
-                            expanded = statusMenuExpanded,
-                            onDismissRequest = { statusMenuExpanded = false },
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("Semua Status") },
-                                onClick = {
-                                    onFilterStatus(null)
-                                    statusMenuExpanded = false
-                                },
-                            )
-                            RevisionStatus.entries.forEach { st ->
-                                DropdownMenuItem(
-                                    text = { Text(st.label) },
-                                    onClick = {
-                                        onFilterStatus(st)
-                                        statusMenuExpanded = false
-                                    },
-                                )
-                            }
-                        }
-                    }
+                    FilterDropdownChip(
+                        label = selectedChapterLabel,
+                        isActive = uiState.revisionFilterChapter != null,
+                        allOptionLabel = "Semua Bab",
+                        options = uiState.chapters,
+                        optionLabel = { it },
+                        onSelect = onFilterChapter,
+                    )
+                    FilterDropdownChip(
+                        label = selectedPriorityLabel,
+                        isActive = uiState.revisionFilterPriority != null,
+                        allOptionLabel = "Semua Prioritas",
+                        options = RevisionPriority.entries,
+                        optionLabel = { it.label },
+                        onSelect = onFilterPriority,
+                    )
+                    FilterDropdownChip(
+                        label = selectedStatusLabel,
+                        isActive = uiState.revisionFilterStatus != null,
+                        allOptionLabel = "Semua Status",
+                        options = RevisionStatus.entries,
+                        optionLabel = { it.label },
+                        onSelect = onFilterStatus,
+                    )
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }

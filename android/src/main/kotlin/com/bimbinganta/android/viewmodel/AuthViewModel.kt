@@ -16,6 +16,7 @@ data class AuthUiState(
     val student: StudentDto? = null,
     val existingProfiles: List<StudentDto> = emptyList(),
     val errorMessage: String? = null,
+    val infoMessage: String? = null,
 )
 
 class AuthViewModel(private val repository: BimbinganRepository) : ViewModel() {
@@ -52,31 +53,31 @@ class AuthViewModel(private val repository: BimbinganRepository) : ViewModel() {
         }
     }
 
-    fun clearError() {
-        _uiState.update { it.copy(errorMessage = null) }
+    fun clearMessages() {
+        _uiState.update { it.copy(errorMessage = null, infoMessage = null) }
+    }
+
+    private fun validateProfileInput(fullName: String, nim: String, studyProgram: String, email: String): String? {
+        if (fullName.trim().length < 2) return "Nama lengkap mahasiswa wajib diisi."
+        if (nim.trim().length < 4) return "NIM mahasiswa minimal 4 karakter."
+        if (studyProgram.trim().length < 2) return "Program studi / fakultas wajib diisi."
+        val cleanEmail = email.trim()
+        if (cleanEmail.isNotEmpty() && !cleanEmail.contains("@")) {
+            return "Format email opsional tidak valid."
+        }
+        return null
     }
 
     fun createProfile(fullName: String, nim: String, studyProgram: String, email: String = "") {
-        if (fullName.trim().length < 2) {
-            _uiState.update { it.copy(errorMessage = "Nama lengkap mahasiswa wajib diisi.") }
-            return
-        }
-        if (nim.trim().length < 4) {
-            _uiState.update { it.copy(errorMessage = "NIM mahasiswa minimal 4 karakter.") }
-            return
-        }
-        if (studyProgram.trim().length < 2) {
-            _uiState.update { it.copy(errorMessage = "Program studi / fakultas wajib diisi.") }
+        val validationError = validateProfileInput(fullName, nim, studyProgram, email)
+        if (validationError != null) {
+            _uiState.update { it.copy(errorMessage = validationError) }
             return
         }
         val cleanEmail = email.trim()
-        if (cleanEmail.isNotEmpty() && !cleanEmail.contains("@")) {
-            _uiState.update { it.copy(errorMessage = "Format email opsional tidak valid.") }
-            return
-        }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
+            _uiState.update { it.copy(isSubmitting = true, errorMessage = null, infoMessage = null) }
             try {
                 val created = repository.createLocalProfile(
                     fullName = fullName.trim(),
@@ -98,6 +99,79 @@ class AuthViewModel(private val repository: BimbinganRepository) : ViewModel() {
                     it.copy(
                         isSubmitting = false,
                         errorMessage = e.message ?: "Gagal menyimpan profil mahasiswa lokal.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun updateProfile(
+        studentId: String,
+        fullName: String,
+        nim: String,
+        studyProgram: String,
+        email: String = "",
+        onUpdated: (() -> Unit)? = null,
+    ) {
+        val validationError = validateProfileInput(fullName, nim, studyProgram, email)
+        if (validationError != null) {
+            _uiState.update { it.copy(errorMessage = validationError) }
+            return
+        }
+        val cleanEmail = email.trim()
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmitting = true, errorMessage = null, infoMessage = null) }
+            try {
+                val updated = repository.updateLocalProfile(
+                    studentId = studentId,
+                    fullName = fullName.trim(),
+                    nim = nim.trim(),
+                    studyProgram = studyProgram.trim(),
+                    email = cleanEmail.ifEmpty { null },
+                )
+                val profiles = repository.listLocalStudents()
+                _uiState.update { state ->
+                    state.copy(
+                        isSubmitting = false,
+                        student = if (state.student?.id == studentId) updated else state.student,
+                        existingProfiles = profiles,
+                        errorMessage = null,
+                        infoMessage = "Profil mahasiswa diperbarui.",
+                    )
+                }
+                onUpdated?.invoke()
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        errorMessage = e.message ?: "Gagal memperbarui profil mahasiswa.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun deleteProfile(studentId: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmitting = true, errorMessage = null, infoMessage = null) }
+            try {
+                repository.deleteLocalProfile(studentId)
+                val profiles = repository.listLocalStudents()
+                _uiState.update { state ->
+                    state.copy(
+                        isSubmitting = false,
+                        student = if (state.student?.id == studentId) null else state.student,
+                        existingProfiles = profiles,
+                        errorMessage = null,
+                        infoMessage = "Profil mahasiswa dihapus.",
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        errorMessage = e.message ?: "Gagal menghapus profil mahasiswa.",
                     )
                 }
             }

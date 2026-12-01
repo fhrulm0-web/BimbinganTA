@@ -115,6 +115,7 @@ enum class ReviewDecision(val label: String) {
 object BimbinganConstants {
     const val ADVISOR_ROLE_1 = "Pembimbing 1"
     const val ADVISOR_ROLE_2 = "Pembimbing 2"
+    const val MAX_ADVISORS_PER_PROJECT = 2
 
     val DEFAULT_CHAPTERS: List<String> = listOf(
         "Bab 1 Pendahuluan",

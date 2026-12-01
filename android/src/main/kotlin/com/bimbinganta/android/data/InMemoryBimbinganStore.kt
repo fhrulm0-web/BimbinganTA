@@ -50,8 +50,7 @@ class InMemoryBimbinganStore : LocalBimbinganStore {
 
     override fun createStudent(fullName: String, nim: String, studyProgram: String, email: String?): StudentDto {
         val cleanNim = nim.trim()
-        val resolvedEmail = email?.trim()?.takeIf { it.isNotEmpty() }
-            ?: "${cleanNim.lowercase().replace(Regex("[^a-z0-9]"), "")}@mahasiswa.local"
+        val resolvedEmail = resolveStudentEmail(cleanNim, email)
         val dto = StudentDto(
             id = UUID.randomUUID().toString(),
             email = resolvedEmail,
@@ -63,12 +62,56 @@ class InMemoryBimbinganStore : LocalBimbinganStore {
         return dto
     }
 
-    override fun getCurrentProject(studentId: String): ProjectCurrentResponse {
-        val project = projects.lastOrNull { it.studentId == studentId } ?: return ProjectCurrentResponse()
+    override fun updateStudent(studentId: String, fullName: String, nim: String, studyProgram: String, email: String?): StudentDto {
+        val idx = students.indexOfFirst { it.id == studentId }
+        if (idx < 0) throw ApiException(404, "Profil mahasiswa tidak ditemukan.")
+        val cleanNim = nim.trim()
+        val updated = students[idx].copy(
+            email = resolveStudentEmail(cleanNim, email),
+            fullName = fullName.trim(),
+            nim = cleanNim,
+            studyProgram = studyProgram.trim(),
+        )
+        students[idx] = updated
+        return updated
+    }
+
+    override fun deleteStudent(studentId: String) {
+        students.removeAll { it.id == studentId }
+        val removedProjectIds = projects.filter { it.studentId == studentId }.map { it.id }.toSet()
+        projects.removeAll { it.id in removedProjectIds }
+        advisors.removeAll { it.projectId in removedProjectIds }
+        val removedSessionIds = sessions.filter { it.projectId in removedProjectIds }.map { it.id }.toSet()
+        sessions.removeAll { it.id in removedSessionIds }
+        val removedRevIds = revisions.filter { it.sessionId in removedSessionIds }.map { it.id }.toSet()
+        revisions.removeAll { it.id in removedRevIds }
+        val removedRefIds = references.filter { it.projectId in removedProjectIds }.map { it.id }.toSet()
+        references.removeAll { it.id in removedRefIds }
+        links.removeAll { it.revisionItemId in removedRevIds || it.journalReferenceId in removedRefIds }
+    }
+
+    override fun getWorkspaceSnapshot(studentId: String): WorkspaceSnapshot {
+        val project = projects.lastOrNull { it.studentId == studentId } ?: return WorkspaceSnapshot()
         val projectAdvisors = advisors.filter { it.projectId == project.id }
         val projectSessions = getSessions(project.id)
+        val projectReferences = getReferences(project.id)
         val stats = buildProjectStats(project.chaptersConfig, projectSessions)
-        return ProjectCurrentResponse(project = project, advisors = projectAdvisors, stats = stats)
+        return WorkspaceSnapshot(
+            project = project,
+            advisors = projectAdvisors,
+            stats = stats,
+            sessions = projectSessions,
+            references = projectReferences,
+        )
+    }
+
+    override fun getCurrentProject(studentId: String): ProjectCurrentResponse {
+        val snapshot = getWorkspaceSnapshot(studentId)
+        return ProjectCurrentResponse(
+            project = snapshot.project,
+            advisors = snapshot.advisors,
+            stats = snapshot.stats,
+        )
     }
 
     override fun createProject(studentId: String, request: CreateProjectRequest): ThesisProjectDto {
@@ -98,10 +141,13 @@ class InMemoryBimbinganStore : LocalBimbinganStore {
     }
 
     override fun createAdvisor(projectId: String, request: CreateAdvisorRequest): AdvisorDto {
+        val cleanRole = request.role.trim()
+        val existingAdvisors = advisors.filter { it.projectId == projectId }
+        validateAdvisorCreation(existingAdvisors, cleanRole)
         val dto = AdvisorDto(
             id = UUID.randomUUID().toString(),
             projectId = projectId,
-            role = request.role.trim(),
+            role = cleanRole,
             name = request.name.trim(),
             nidnNip = request.nidnNip?.trim()?.takeIf { it.isNotEmpty() },
         )
@@ -113,8 +159,10 @@ class InMemoryBimbinganStore : LocalBimbinganStore {
         val idx = advisors.indexOfFirst { it.id == advisorId }
         if (idx < 0) throw ApiException(404, "Data dosen pembimbing tidak ditemukan.")
         val existing = advisors[idx]
+        val nextRole = request.role?.trim()?.takeIf { it.isNotEmpty() } ?: existing.role
+        validateAdvisorRoleUpdate(advisors.filter { it.projectId == existing.projectId }, advisorId, nextRole)
         val updated = existing.copy(
-            role = request.role?.trim()?.takeIf { it.isNotEmpty() } ?: existing.role,
+            role = nextRole,
             name = request.name?.trim()?.takeIf { it.isNotEmpty() } ?: existing.name,
             nidnNip = if (request.nidnNip != null) request.nidnNip?.trim()?.takeIf { it.isNotEmpty() } else existing.nidnNip,
         )
@@ -213,14 +261,12 @@ class InMemoryBimbinganStore : LocalBimbinganStore {
         val nextLog = when (status) {
             ApprovalStatus.APPROVED -> ApprovalLogDto(
                 id = "log-$sessionId",
-                approvalTokenId = "local-$sessionId",
                 decision = ReviewDecision.ACC,
                 advisorNote = cleanNote,
                 decidedAt = now,
             )
             ApprovalStatus.NEEDS_REVISION -> ApprovalLogDto(
                 id = "log-$sessionId",
-                approvalTokenId = "local-$sessionId",
                 decision = ReviewDecision.REQUEST_REVISION,
                 advisorNote = cleanNote,
                 decidedAt = now,

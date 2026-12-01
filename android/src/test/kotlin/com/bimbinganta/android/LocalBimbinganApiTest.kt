@@ -1,9 +1,9 @@
 package com.bimbinganta.android
 
 import com.bimbinganta.android.data.ApiException
+import com.bimbinganta.android.data.BimbinganRepository
 import com.bimbinganta.android.data.CrossrefDirectClient
 import com.bimbinganta.android.data.InMemoryBimbinganStore
-import com.bimbinganta.android.data.LocalBimbinganApi
 import com.bimbinganta.shared.model.ApprovalStatus
 import com.bimbinganta.shared.model.BimbinganConstants
 import com.bimbinganta.shared.model.CreateAdvisorRequest
@@ -30,17 +30,17 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class LocalBimbinganApiTest {
 
-    private fun createApi(): LocalBimbinganApi {
+    private fun createApi(): BimbinganRepository {
         val store = InMemoryBimbinganStore()
         val crossref = CrossrefDirectClient(store, MockEngine { respond("", HttpStatusCode.NotFound) })
-        return LocalBimbinganApi(store, crossref, UnconfinedTestDispatcher())
+        return BimbinganRepository(store, crossref, InMemorySessionPreferences(), UnconfinedTestDispatcher())
     }
 
     @Test
     fun `offline CRUD flow, duplicate DOI 409 check, and advisor decision revision sync`() = runTest {
         val api = createApi()
 
-        val student = api.createStudent("Raka Pratama", "21051204012", "Teknik Informatika")
+        val student = api.createLocalProfile("Raka Pratama", "21051204012", "Teknik Informatika")
         assertEquals("21051204012@mahasiswa.local", student.email)
 
         val project = api.createProject(
@@ -139,11 +139,53 @@ class LocalBimbinganApiTest {
     @Test
     fun `seedDemoData populates full Indonesian student workspace`() = runTest {
         val api = createApi()
-        val demoStudent = api.seedDemoData()
-        val current = api.getCurrentProject(demoStudent.id)
-        assertNotNull(current.project)
-        assertEquals(2, current.advisors.size)
-        assertEquals(3, current.stats.totalSessions)
-        assertTrue(api.getReferences(current.project!!.id).size >= 2)
+        val demoStudent = api.seedDemoProfile()
+        val snapshot = api.getWorkspaceSnapshot(demoStudent.id)
+        assertNotNull(snapshot.project)
+        assertEquals(2, snapshot.advisors.size)
+        assertEquals(3, snapshot.stats.totalSessions)
+        assertEquals(3, snapshot.sessions.size)
+        assertTrue(snapshot.references.size >= 2)
+    }
+
+    @Test
+    fun `student profile update and delete cascades, and advisor limit enforces max 2 unique roles`() = runTest {
+        val api = createApi()
+
+        val student = api.createLocalProfile("Raka Salah", "21051204000", "Teknik Mesin")
+        val updated = api.updateLocalProfile(student.id, "Raka Pratama", "21051204099", "Teknik Informatika")
+        assertEquals("Raka Pratama", updated.fullName)
+        assertEquals("21051204099", updated.nim)
+        assertEquals("Teknik Informatika", updated.studyProgram)
+        assertEquals("21051204099@mahasiswa.local", updated.email)
+
+        val project = api.createProject(student.id, CreateProjectRequest("Skripsi Test", "2025/2026"))
+        val adv1 = api.createAdvisor(project.id, CreateAdvisorRequest(BimbinganConstants.ADVISOR_ROLE_1, "Dr. Pertama"))
+
+        // Duplicate role rejected with 409
+        val dupRole = assertFailsWith<ApiException> {
+            api.createAdvisor(project.id, CreateAdvisorRequest(BimbinganConstants.ADVISOR_ROLE_1, "Dr. Duplikat"))
+        }
+        assertEquals(409, dupRole.statusCode)
+
+        val adv2 = api.createAdvisor(project.id, CreateAdvisorRequest(BimbinganConstants.ADVISOR_ROLE_2, "Dr. Kedua"))
+
+        // Updating advisor 2 to advisor 1's role rejected with 409
+        val updateConflict = assertFailsWith<ApiException> {
+            api.updateAdvisor(adv2.id, com.bimbinganta.shared.model.UpdateAdvisorRequest(role = BimbinganConstants.ADVISOR_ROLE_1))
+        }
+        assertEquals(409, updateConflict.statusCode)
+
+        // Adding 3rd advisor rejected with 400
+        val maxErr = assertFailsWith<ApiException> {
+            api.createAdvisor(project.id, CreateAdvisorRequest("Pembimbing 3", "Dr. Ketiga"))
+        }
+        assertEquals(400, maxErr.statusCode)
+        assertNotNull(adv1.id)
+
+        // Deleting student cascades project & advisors
+        api.deleteLocalProfile(student.id)
+        assertTrue(api.listLocalStudents().isEmpty())
+        assertEquals(null, api.getCurrentProject(student.id).project)
     }
 }

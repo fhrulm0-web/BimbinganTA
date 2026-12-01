@@ -4,11 +4,9 @@ import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.bimbinganta.android.data.AndroidLocalPdfGenerator
-import com.bimbinganta.android.data.BimbinganApi
 import com.bimbinganta.android.data.BimbinganRepository
 import com.bimbinganta.android.data.CrossrefDirectClient
 import com.bimbinganta.android.data.DataStoreSessionPreferences
-import com.bimbinganta.android.data.LocalBimbinganApi
 import com.bimbinganta.android.data.LocalBimbinganStore
 import com.bimbinganta.android.data.LocalPdfGenerator
 import com.bimbinganta.android.data.SessionPreferences
@@ -22,8 +20,7 @@ class AppContainer(application: Application) {
     val preferences: SessionPreferences = DataStoreSessionPreferences(application)
     val localStore: LocalBimbinganStore = SqliteBimbinganStore(application)
     val crossrefClient: CrossrefDirectClient = CrossrefDirectClient(localStore)
-    val api: BimbinganApi = LocalBimbinganApi(localStore, crossrefClient)
-    val repository: BimbinganRepository = BimbinganRepository(api, preferences)
+    val repository: BimbinganRepository = BimbinganRepository(localStore, crossrefClient, preferences)
     val localPdfGenerator: LocalPdfGenerator = AndroidLocalPdfGenerator()
 
     val viewModelFactory: ViewModelProvider.Factory = object : ViewModelProvider.Factory {

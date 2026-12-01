@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import com.bimbinganta.android.ui.components.BimbinganTopBar
 import com.bimbinganta.android.ui.components.ConfirmDeleteDialog
 import com.bimbinganta.android.ui.components.ErrorBanner
+import com.bimbinganta.android.ui.components.StudentProfileFormDialog
 import com.bimbinganta.android.ui.theme.tabularNumbers
 import com.bimbinganta.android.viewmodel.WorkspaceUiState
 import com.bimbinganta.shared.model.AdvisorDto
@@ -59,6 +60,7 @@ fun ProjectSetupScreen(
     uiState: WorkspaceUiState,
     isEditMode: Boolean,
     onNavigateBack: (() -> Unit)?,
+    onUpdateStudent: (fullName: String, nim: String, studyProgram: String, email: String) -> Unit,
     onSaveProject: (title: String, academicYear: String, chapters: List<String>) -> Unit,
     onAddAdvisor: (role: String, name: String, nidnNip: String?) -> Unit,
     onUpdateAdvisor: (advisorId: String, role: String, name: String, nidnNip: String?) -> Unit,
@@ -77,14 +79,26 @@ fun ProjectSetupScreen(
     }
     var customChapter by remember { mutableStateOf("") }
 
+    var showStudentDialog by remember { mutableStateOf(false) }
     var showAdvisorDialog by remember { mutableStateOf(false) }
     var editingAdvisor by remember { mutableStateOf<AdvisorDto?>(null) }
     var advisorToDelete by remember { mutableStateOf<AdvisorDto?>(null) }
 
+    if (showStudentDialog) {
+        StudentProfileFormDialog(
+            initialStudent = student,
+            onSave = { nextName, nextNim, nextProdi, nextEmail ->
+                onUpdateStudent(nextName, nextNim, nextProdi, nextEmail)
+                showStudentDialog = false
+            },
+            onDismiss = { showStudentDialog = false },
+        )
+    }
+
     if (showAdvisorDialog) {
         AdvisorFormDialog(
             initialAdvisor = editingAdvisor,
-            existingRoles = uiState.advisors.map { it.role },
+            existingAdvisors = uiState.advisors,
             onSave = { role, name, nip ->
                 val target = editingAdvisor
                 if (target == null) {
@@ -103,9 +117,15 @@ fun ProjectSetupScreen(
     }
 
     advisorToDelete?.let { adv ->
+        val affectedSessionCount = uiState.sessions.count { it.advisorId == adv.id }
+        val deleteMessage = if (affectedSessionCount > 0) {
+            "${adv.name} (${adv.role}) memiliki $affectedSessionCount sesi bimbingan. Menghapus dosen ini akan ikut menghapus seluruh sesi dan item revisi terkait. Jika hanya salah ketik nama atau NIP, gunakan tombol Edit."
+        } else {
+            "Apakah Anda yakin ingin menghapus ${adv.name} (${adv.role})?"
+        }
         ConfirmDeleteDialog(
             title = "Hapus Dosen Pembimbing?",
-            message = "Apakah Anda yakin ingin menghapus ${adv.name} (${adv.role})?",
+            message = deleteMessage,
             onConfirm = {
                 onDeleteAdvisor(adv.id)
                 advisorToDelete = null
@@ -154,22 +174,40 @@ fun ProjectSetupScreen(
                 ErrorBanner(message = uiState.errorMessage, onDismiss = onDismissError)
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = student.fullName,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                val metaParts = buildList {
-                    add(student.nim)
-                    add(student.studyProgram)
-                    if (student.email.isNotBlank()) add(student.email)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = student.fullName,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                    val metaParts = buildList {
+                        add(student.nim)
+                        add(student.studyProgram)
+                        if (student.email.isNotBlank() && !student.email.endsWith("@mahasiswa.local")) {
+                            add(student.email)
+                        }
+                    }
+                    Text(
+                        text = metaParts.joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall.tabularNumbers(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-                Text(
-                    text = metaParts.joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall.tabularNumbers(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                IconButton(onClick = { showStudentDialog = true }) {
+                    Icon(
+                        imageVector = Icons.Outlined.Edit,
+                        contentDescription = "Ubah profil mahasiswa",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -294,6 +332,7 @@ fun ProjectSetupScreen(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val canAddAdvisor = uiState.advisors.size < BimbinganConstants.MAX_ADVISORS_PER_PROJECT
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -304,15 +343,23 @@ fun ProjectSetupScreen(
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onBackground,
                     )
-                    TextButton(
-                        onClick = {
-                            editingAdvisor = null
-                            showAdvisorDialog = true
-                        },
-                        enabled = uiState.project != null && !uiState.isMutating,
-                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                    ) {
-                        Text("+ Tambah", fontWeight = FontWeight.SemiBold)
+                    if (canAddAdvisor) {
+                        TextButton(
+                            onClick = {
+                                editingAdvisor = null
+                                showAdvisorDialog = true
+                            },
+                            enabled = uiState.project != null && !uiState.isMutating,
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                        ) {
+                            Text("+ Tambah", fontWeight = FontWeight.SemiBold)
+                        }
+                    } else {
+                        Text(
+                            text = "Maks. ${BimbinganConstants.MAX_ADVISORS_PER_PROJECT} pembimbing",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
 
@@ -391,11 +438,15 @@ fun ProjectSetupScreen(
 @Composable
 private fun AdvisorFormDialog(
     initialAdvisor: AdvisorDto?,
-    existingRoles: List<String>,
+    existingAdvisors: List<AdvisorDto>,
     onSave: (role: String, name: String, nidnNip: String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val defaultRole = initialAdvisor?.role ?: if (BimbinganConstants.ADVISOR_ROLE_1 in existingRoles) {
+    val takenRoles = existingAdvisors
+        .filter { it.id != initialAdvisor?.id }
+        .map { it.role }
+        .toSet()
+    val defaultRole = initialAdvisor?.role ?: if (BimbinganConstants.ADVISOR_ROLE_1 in takenRoles) {
         BimbinganConstants.ADVISOR_ROLE_2
     } else {
         BimbinganConstants.ADVISOR_ROLE_1
@@ -403,6 +454,7 @@ private fun AdvisorFormDialog(
     var selectedRole by remember { mutableStateOf(defaultRole) }
     var name by remember { mutableStateOf(initialAdvisor?.name ?: "") }
     var nidnNip by remember { mutableStateOf(initialAdvisor?.nidnNip ?: "") }
+    val isRoleAvailable = selectedRole !in takenRoles
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -417,6 +469,7 @@ private fun AdvisorFormDialog(
                         FilterChip(
                             selected = selectedRole == role,
                             onClick = { selectedRole = role },
+                            enabled = role !in takenRoles,
                             label = { Text(role) },
                         )
                     }
@@ -444,11 +497,11 @@ private fun AdvisorFormDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    if (name.trim().length >= 2) {
+                    if (name.trim().length >= 2 && isRoleAvailable) {
                         onSave(selectedRole, name.trim(), nidnNip.trim().takeIf { it.isNotEmpty() })
                     }
                 },
-                enabled = name.trim().length >= 2,
+                enabled = name.trim().length >= 2 && isRoleAvailable,
                 modifier = Modifier.defaultMinSize(minHeight = 48.dp),
             ) {
                 Text("Simpan")

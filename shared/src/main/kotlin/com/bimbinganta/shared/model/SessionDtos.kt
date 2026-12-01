@@ -16,7 +16,6 @@ data class SupervisionSessionDto(
     @SerialName("summary_notes") val summaryNotes: String,
     @SerialName("approval_status") val approvalStatus: ApprovalStatus = ApprovalStatus.DRAFT,
     val revisions: List<RevisionItemDto> = emptyList(),
-    @SerialName("active_links") val activeLinks: List<ApprovalLinkDto> = emptyList(),
     @SerialName("latest_approval") val latestApproval: ApprovalLogDto? = null,
 )
 
@@ -67,12 +66,3 @@ data class UpdateRevisionRequest(
     val status: RevisionStatus? = null,
     @SerialName("student_progress_note") val studentProgressNote: String? = null,
 )
-
-@Serializable
-data class SessionsListResponse(val sessions: List<SupervisionSessionDto>)
-
-@Serializable
-data class SessionResponse(val session: SupervisionSessionDto)
-
-@Serializable
-data class RevisionResponse(val revision: RevisionItemDto)

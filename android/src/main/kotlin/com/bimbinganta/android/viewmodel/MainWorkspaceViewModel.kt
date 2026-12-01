@@ -108,23 +108,7 @@ class MainWorkspaceViewModel(private val repository: BimbinganRepository) : View
                 )
             }
             try {
-                val current = repository.getCurrentProject(targetStudentId)
-                val project = current.project
-                val sessions = if (project != null) repository.getSessions(project.id) else emptyList()
-                val refs = if (project != null) repository.getReferences(project.id) else emptyList()
-                _uiState.update {
-                    it.copy(
-                        activeStudentId = targetStudentId,
-                        isLoading = false,
-                        isRefreshing = false,
-                        hasLoadedOnce = true,
-                        project = project,
-                        advisors = current.advisors,
-                        stats = current.stats,
-                        sessions = sessions,
-                        references = refs,
-                    )
-                }
+                refreshWorkspaceInternal(targetStudentId)
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
@@ -138,8 +122,49 @@ class MainWorkspaceViewModel(private val repository: BimbinganRepository) : View
         }
     }
 
-    fun saveProject(title: String, academicYear: String, chapters: List<String>, onSaved: (() -> Unit)? = null) {
+    private suspend fun refreshWorkspaceInternal(studentId: String) {
+        val snapshot = repository.getWorkspaceSnapshot(studentId)
+        _uiState.update {
+            it.copy(
+                activeStudentId = studentId,
+                isLoading = false,
+                isRefreshing = false,
+                hasLoadedOnce = true,
+                project = snapshot.project,
+                advisors = snapshot.advisors,
+                stats = snapshot.stats,
+                sessions = snapshot.sessions,
+                references = snapshot.references,
+            )
+        }
+    }
+
+    private fun runMutation(
+        fallbackError: String,
+        successMessage: String,
+        onSuccess: (() -> Unit)? = null,
+        block: suspend (studentId: String) -> Unit,
+    ) {
         val studentId = _uiState.value.activeStudentId ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isMutating = true, errorMessage = null) }
+            try {
+                block(studentId)
+                refreshWorkspaceInternal(studentId)
+                _uiState.update { it.copy(isMutating = false, infoMessage = successMessage) }
+                onSuccess?.invoke()
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isMutating = false,
+                        errorMessage = e.message ?: fallbackError,
+                    )
+                }
+            }
+        }
+    }
+
+    fun saveProject(title: String, academicYear: String, chapters: List<String>, onSaved: (() -> Unit)? = null) {
         val cleanTitle = title.trim()
         val cleanYear = academicYear.trim()
         val cleanChapters = chapters.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
@@ -153,44 +178,30 @@ class MainWorkspaceViewModel(private val repository: BimbinganRepository) : View
         }
         val finalChapters = cleanChapters.ifEmpty { BimbinganConstants.DEFAULT_CHAPTERS }
 
-        viewModelScope.launch {
-            _uiState.update { it.copy(isMutating = true, errorMessage = null) }
-            try {
-                val existing = _uiState.value.project
-                if (existing == null) {
-                    repository.createProject(
-                        studentId = studentId,
-                        request = CreateProjectRequest(
-                            title = cleanTitle,
-                            academicYear = cleanYear,
-                            chaptersConfig = finalChapters,
-                        ),
-                    )
-                } else {
-                    repository.updateProject(
-                        existing.id,
-                        UpdateProjectRequest(
-                            title = cleanTitle,
-                            academicYear = cleanYear,
-                            chaptersConfig = finalChapters,
-                        ),
-                    )
-                }
-                loadWorkspace(studentId = studentId, silent = true)
-                _uiState.update {
-                    it.copy(
-                        isMutating = false,
-                        infoMessage = "Profil proyek Tugas Akhir berhasil disimpan.",
-                    )
-                }
-                onSaved?.invoke()
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(
-                        isMutating = false,
-                        errorMessage = e.message ?: "Gagal menyimpan proyek Tugas Akhir.",
-                    )
-                }
+        runMutation(
+            fallbackError = "Gagal menyimpan proyek Tugas Akhir.",
+            successMessage = "Profil proyek Tugas Akhir berhasil disimpan.",
+            onSuccess = onSaved,
+        ) { studentId ->
+            val existing = _uiState.value.project
+            if (existing == null) {
+                repository.createProject(
+                    studentId = studentId,
+                    request = CreateProjectRequest(
+                        title = cleanTitle,
+                        academicYear = cleanYear,
+                        chaptersConfig = finalChapters,
+                    ),
+                )
+            } else {
+                repository.updateProject(
+                    existing.id,
+                    UpdateProjectRequest(
+                        title = cleanTitle,
+                        academicYear = cleanYear,
+                        chaptersConfig = finalChapters,
+                    ),
+                )
             }
         }
     }
@@ -200,28 +211,28 @@ class MainWorkspaceViewModel(private val repository: BimbinganRepository) : View
             _uiState.update { it.copy(errorMessage = "Simpan judul proyek TA terlebih dahulu sebelum menambah pembimbing.") }
             return
         }
+        if (_uiState.value.advisors.size >= BimbinganConstants.MAX_ADVISORS_PER_PROJECT) {
+            _uiState.update {
+                it.copy(errorMessage = "Maksimal ${BimbinganConstants.MAX_ADVISORS_PER_PROJECT} dosen pembimbing per proyek Tugas Akhir.")
+            }
+            return
+        }
         if (name.trim().length < 2) {
             _uiState.update { it.copy(errorMessage = "Nama dosen pembimbing wajib diisi.") }
             return
         }
-        viewModelScope.launch {
-            _uiState.update { it.copy(isMutating = true, errorMessage = null) }
-            try {
-                repository.createAdvisor(
-                    projectId,
-                    CreateAdvisorRequest(
-                        role = role,
-                        name = name.trim(),
-                        nidnNip = nidnNip?.trim()?.takeIf { it.isNotEmpty() },
-                    ),
-                )
-                loadWorkspace(silent = true)
-                _uiState.update { it.copy(isMutating = false, infoMessage = "Data dosen pembimbing ditambahkan.") }
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(isMutating = false, errorMessage = e.message ?: "Gagal menambahkan dosen pembimbing.")
-                }
-            }
+        runMutation(
+            fallbackError = "Gagal menambahkan dosen pembimbing.",
+            successMessage = "Data dosen pembimbing ditambahkan.",
+        ) {
+            repository.createAdvisor(
+                projectId,
+                CreateAdvisorRequest(
+                    role = role,
+                    name = name.trim(),
+                    nidnNip = nidnNip?.trim()?.takeIf { it.isNotEmpty() },
+                ),
+            )
         }
     }
 
@@ -230,39 +241,27 @@ class MainWorkspaceViewModel(private val repository: BimbinganRepository) : View
             _uiState.update { it.copy(errorMessage = "Nama dosen pembimbing wajib diisi.") }
             return
         }
-        viewModelScope.launch {
-            _uiState.update { it.copy(isMutating = true, errorMessage = null) }
-            try {
-                repository.updateAdvisor(
-                    advisorId,
-                    UpdateAdvisorRequest(
-                        role = role,
-                        name = name.trim(),
-                        nidnNip = nidnNip?.trim()?.takeIf { it.isNotEmpty() },
-                    ),
-                )
-                loadWorkspace(silent = true)
-                _uiState.update { it.copy(isMutating = false, infoMessage = "Data dosen pembimbing diperbarui.") }
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(isMutating = false, errorMessage = e.message ?: "Gagal memperbarui data pembimbing.")
-                }
-            }
+        runMutation(
+            fallbackError = "Gagal memperbarui data pembimbing.",
+            successMessage = "Data dosen pembimbing diperbarui.",
+        ) {
+            repository.updateAdvisor(
+                advisorId,
+                UpdateAdvisorRequest(
+                    role = role,
+                    name = name.trim(),
+                    nidnNip = nidnNip?.trim()?.takeIf { it.isNotEmpty() },
+                ),
+            )
         }
     }
 
     fun deleteAdvisor(advisorId: String) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isMutating = true, errorMessage = null) }
-            try {
-                repository.deleteAdvisor(advisorId)
-                loadWorkspace(silent = true)
-                _uiState.update { it.copy(isMutating = false, infoMessage = "Dosen pembimbing dihapus.") }
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(isMutating = false, errorMessage = e.message ?: "Gagal menghapus dosen pembimbing.")
-                }
-            }
+        runMutation(
+            fallbackError = "Gagal menghapus dosen pembimbing.",
+            successMessage = "Dosen pembimbing dihapus.",
+        ) {
+            repository.deleteAdvisor(advisorId)
         }
     }
 
@@ -331,27 +330,22 @@ class MainWorkspaceViewModel(private val repository: BimbinganRepository) : View
             _uiState.update { it.copy(errorMessage = "Ringkasan arahan bimbingan wajib diisi.") }
             return
         }
-        viewModelScope.launch {
-            _uiState.update { it.copy(isMutating = true, errorMessage = null) }
-            try {
-                val created = repository.createSession(
-                    projectId,
-                    CreateSessionRequest(
-                        advisorId = advisorId,
-                        sessionDate = sessionDate.trim(),
-                        method = method,
-                        chapterFocus = chapterFocus.trim(),
-                        summaryNotes = summaryNotes.trim(),
-                    ),
-                )
-                loadWorkspace(silent = true)
-                _uiState.update { it.copy(isMutating = false, infoMessage = "Sesi bimbingan berhasil dicatat.") }
-                onCreated?.invoke(created)
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(isMutating = false, errorMessage = e.message ?: "Gagal mencatat sesi bimbingan.")
-                }
-            }
+        var createdSession: SupervisionSessionDto? = null
+        runMutation(
+            fallbackError = "Gagal mencatat sesi bimbingan.",
+            successMessage = "Sesi bimbingan berhasil dicatat.",
+            onSuccess = { createdSession?.let { onCreated?.invoke(it) } },
+        ) {
+            createdSession = repository.createSession(
+                projectId,
+                CreateSessionRequest(
+                    advisorId = advisorId,
+                    sessionDate = sessionDate.trim(),
+                    method = method,
+                    chapterFocus = chapterFocus.trim(),
+                    summaryNotes = summaryNotes.trim(),
+                ),
+            )
         }
     }
 
@@ -367,42 +361,30 @@ class MainWorkspaceViewModel(private val repository: BimbinganRepository) : View
             _uiState.update { it.copy(errorMessage = "Ringkasan arahan bimbingan tidak boleh kosong.") }
             return
         }
-        viewModelScope.launch {
-            _uiState.update { it.copy(isMutating = true, errorMessage = null) }
-            try {
-                repository.updateSession(
-                    sessionId,
-                    UpdateSessionRequest(
-                        advisorId = advisorId,
-                        sessionDate = sessionDate.trim(),
-                        method = method,
-                        chapterFocus = chapterFocus.trim(),
-                        summaryNotes = summaryNotes.trim(),
-                    ),
-                )
-                loadWorkspace(silent = true)
-                _uiState.update { it.copy(isMutating = false, infoMessage = "Sesi bimbingan diperbarui.") }
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(isMutating = false, errorMessage = e.message ?: "Gagal memperbarui sesi bimbingan.")
-                }
-            }
+        runMutation(
+            fallbackError = "Gagal memperbarui sesi bimbingan.",
+            successMessage = "Sesi bimbingan diperbarui.",
+        ) {
+            repository.updateSession(
+                sessionId,
+                UpdateSessionRequest(
+                    advisorId = advisorId,
+                    sessionDate = sessionDate.trim(),
+                    method = method,
+                    chapterFocus = chapterFocus.trim(),
+                    summaryNotes = summaryNotes.trim(),
+                ),
+            )
         }
     }
 
     fun deleteSession(sessionId: String, onDeleted: (() -> Unit)? = null) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isMutating = true, errorMessage = null) }
-            try {
-                repository.deleteSession(sessionId)
-                loadWorkspace(silent = true)
-                _uiState.update { it.copy(isMutating = false, infoMessage = "Sesi bimbingan dihapus.") }
-                onDeleted?.invoke()
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(isMutating = false, errorMessage = e.message ?: "Gagal menghapus sesi bimbingan.")
-                }
-            }
+        runMutation(
+            fallbackError = "Gagal menghapus sesi bimbingan.",
+            successMessage = "Sesi bimbingan dihapus.",
+            onSuccess = onDeleted,
+        ) {
+            repository.deleteSession(sessionId)
         }
     }
 
@@ -413,23 +395,17 @@ class MainWorkspaceViewModel(private val repository: BimbinganRepository) : View
             }
             return
         }
-        viewModelScope.launch {
-            _uiState.update { it.copy(isMutating = true, errorMessage = null) }
-            try {
-                repository.recordSessionDecision(sessionId, status, advisorNote)
-                loadWorkspace(silent = true)
-                val feedback = when (status) {
-                    ApprovalStatus.APPROVED -> "Status sesi dicatat Diterima (ACC) & item Selesai disinkronkan ke Diterima."
-                    ApprovalStatus.NEEDS_REVISION -> "Catatan perbaikan dosen dicatat & item Selesai ditandai Perlu Perbaikan Ulang."
-                    ApprovalStatus.WAITING -> "Status sesi diperbarui menjadi Menunggu Konfirmasi Dosen."
-                    ApprovalStatus.DRAFT -> "Status sesi dikembalikan ke Draft Mahasiswa."
-                }
-                _uiState.update { it.copy(isMutating = false, infoMessage = feedback) }
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(isMutating = false, errorMessage = e.message ?: "Gagal mencatat keputusan dosen.")
-                }
-            }
+        val feedback = when (status) {
+            ApprovalStatus.APPROVED -> "Status sesi dicatat Diterima (ACC) & item Selesai disinkronkan ke Diterima."
+            ApprovalStatus.NEEDS_REVISION -> "Catatan perbaikan dosen dicatat & item Selesai ditandai Perlu Perbaikan Ulang."
+            ApprovalStatus.WAITING -> "Status sesi diperbarui menjadi Menunggu Konfirmasi Dosen."
+            ApprovalStatus.DRAFT -> "Status sesi dikembalikan ke Draft Mahasiswa."
+        }
+        runMutation(
+            fallbackError = "Gagal mencatat keputusan dosen.",
+            successMessage = feedback,
+        ) {
+            repository.recordSessionDecision(sessionId, status, advisorNote)
         }
     }
 
@@ -445,26 +421,20 @@ class MainWorkspaceViewModel(private val repository: BimbinganRepository) : View
             _uiState.update { it.copy(errorMessage = "Deskripsi item revisi wajib diisi.") }
             return
         }
-        viewModelScope.launch {
-            _uiState.update { it.copy(isMutating = true, errorMessage = null) }
-            try {
-                repository.createRevision(
-                    sessionId,
-                    CreateRevisionRequest(
-                        chapter = chapter.trim(),
-                        description = description.trim(),
-                        priority = priority,
-                        status = status,
-                        studentProgressNote = studentProgressNote?.trim()?.takeIf { it.isNotEmpty() },
-                    ),
-                )
-                loadWorkspace(silent = true)
-                _uiState.update { it.copy(isMutating = false, infoMessage = "Item revisi ditambahkan.") }
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(isMutating = false, errorMessage = e.message ?: "Gagal menambah item revisi.")
-                }
-            }
+        runMutation(
+            fallbackError = "Gagal menambah item revisi.",
+            successMessage = "Item revisi ditambahkan.",
+        ) {
+            repository.createRevision(
+                sessionId,
+                CreateRevisionRequest(
+                    chapter = chapter.trim(),
+                    description = description.trim(),
+                    priority = priority,
+                    status = status,
+                    studentProgressNote = studentProgressNote?.trim()?.takeIf { it.isNotEmpty() },
+                ),
+            )
         }
     }
 
@@ -476,77 +446,53 @@ class MainWorkspaceViewModel(private val repository: BimbinganRepository) : View
         status: RevisionStatus? = null,
         studentProgressNote: String? = null,
     ) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isMutating = true, errorMessage = null) }
-            try {
-                repository.updateRevision(
-                    revisionId,
-                    UpdateRevisionRequest(
-                        chapter = chapter?.trim(),
-                        description = description?.trim(),
-                        priority = priority,
-                        status = status,
-                        studentProgressNote = studentProgressNote?.trim(),
-                    ),
-                )
-                loadWorkspace(silent = true)
-                _uiState.update { it.copy(isMutating = false, infoMessage = "Item revisi diperbarui.") }
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(isMutating = false, errorMessage = e.message ?: "Gagal memperbarui item revisi.")
-                }
-            }
+        runMutation(
+            fallbackError = "Gagal memperbarui item revisi.",
+            successMessage = "Item revisi diperbarui.",
+        ) {
+            repository.updateRevision(
+                revisionId,
+                UpdateRevisionRequest(
+                    chapter = chapter?.trim(),
+                    description = description?.trim(),
+                    priority = priority,
+                    status = status,
+                    studentProgressNote = studentProgressNote?.trim(),
+                ),
+            )
         }
     }
 
     fun deleteRevision(revisionId: String) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isMutating = true, errorMessage = null) }
-            try {
-                repository.deleteRevision(revisionId)
-                loadWorkspace(silent = true)
-                _uiState.update { it.copy(isMutating = false, infoMessage = "Item revisi dihapus.") }
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(isMutating = false, errorMessage = e.message ?: "Gagal menghapus item revisi.")
-                }
-            }
+        runMutation(
+            fallbackError = "Gagal menghapus item revisi.",
+            successMessage = "Item revisi dihapus.",
+        ) {
+            repository.deleteRevision(revisionId)
         }
     }
 
     fun linkReferenceToRevision(revisionId: String, referenceId: String, contextNote: String? = null) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isMutating = true, errorMessage = null) }
-            try {
-                repository.linkReferenceToRevision(
-                    revisionId,
-                    LinkReferenceRequest(
-                        journalReferenceId = referenceId,
-                        contextNote = contextNote?.trim()?.takeIf { it.isNotEmpty() },
-                    ),
-                )
-                loadWorkspace(silent = true)
-                _uiState.update { it.copy(isMutating = false, infoMessage = "Referensi jurnal ditautkan ke revisi.") }
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(isMutating = false, errorMessage = e.message ?: "Gagal menautkan referensi jurnal.")
-                }
-            }
+        runMutation(
+            fallbackError = "Gagal menautkan referensi jurnal.",
+            successMessage = "Referensi jurnal ditautkan ke revisi.",
+        ) {
+            repository.linkReferenceToRevision(
+                revisionId,
+                LinkReferenceRequest(
+                    journalReferenceId = referenceId,
+                    contextNote = contextNote?.trim()?.takeIf { it.isNotEmpty() },
+                ),
+            )
         }
     }
 
     fun unlinkReferenceFromRevision(revisionId: String, referenceId: String) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isMutating = true, errorMessage = null) }
-            try {
-                repository.unlinkReferenceFromRevision(revisionId, referenceId)
-                loadWorkspace(silent = true)
-                _uiState.update { it.copy(isMutating = false, infoMessage = "Tautan referensi dilepas dari revisi.") }
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(isMutating = false, errorMessage = e.message ?: "Gagal melepas tautan referensi.")
-                }
-            }
+        runMutation(
+            fallbackError = "Gagal melepas tautan referensi.",
+            successMessage = "Tautan referensi dilepas dari revisi.",
+        ) {
+            repository.unlinkReferenceFromRevision(revisionId, referenceId)
         }
     }
 }

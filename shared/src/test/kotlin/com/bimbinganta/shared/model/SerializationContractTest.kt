@@ -28,27 +28,28 @@ class SerializationContractTest {
     }
 
     @Test
-    fun `DTOs serialize with snake_case wire names and round-trip cleanly`() {
-        val req = AuthRegisterRequest(
+    fun `active DTOs serialize with snake_case wire names and round-trip cleanly`() {
+        val student = StudentDto(
+            id = "s-1",
             email = "raka@kampus.ac.id",
-            password = "secret",
             fullName = "Raka Pratama",
             nim = "210123456",
             studyProgram = "Teknik Informatika",
         )
-        val encoded = json.encodeToString(req)
-        assertTrue(encoded.contains("\"full_name\":\"Raka Pratama\""))
-        assertTrue(encoded.contains("\"study_program\":\"Teknik Informatika\""))
-        assertEquals(req, json.decodeFromString<AuthRegisterRequest>(encoded))
+        val studentJson = json.encodeToString(student)
+        assertTrue(studentJson.contains("\"full_name\":\"Raka Pratama\""))
+        assertTrue(studentJson.contains("\"study_program\":\"Teknik Informatika\""))
+        assertEquals(student, json.decodeFromString<StudentDto>(studentJson))
 
-        val reviewReq = SubmitReviewRequest(
+        val log = ApprovalLogDto(
+            id = "log-1",
             decision = ReviewDecision.REQUEST_REVISION,
             advisorNote = "Tambahkan rujukan jurnal 5 tahun terakhir pada Bab 2.",
-            pin = "1234",
+            decidedAt = "2026-05-12T10:00:00Z",
         )
-        val reviewJson = json.encodeToString(reviewReq)
-        assertTrue(reviewJson.contains("\"decision\":\"Minta Perbaikan\""))
-        assertTrue(reviewJson.contains("\"advisor_note\""))
-        assertEquals(reviewReq, json.decodeFromString<SubmitReviewRequest>(reviewJson))
+        val logJson = json.encodeToString(log)
+        assertTrue(logJson.contains("\"decision\":\"Minta Perbaikan\""))
+        assertTrue(logJson.contains("\"advisor_note\""))
+        assertEquals(log, json.decodeFromString<ApprovalLogDto>(logJson))
     }
 }
