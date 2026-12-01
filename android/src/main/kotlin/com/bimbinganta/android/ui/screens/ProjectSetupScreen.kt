@@ -1,44 +1,38 @@
 package com.bimbinganta.android.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.Logout
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.outlined.ManageAccounts
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -49,15 +43,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.bimbinganta.android.ui.components.BimbinganTopBar
 import com.bimbinganta.android.ui.components.ConfirmDeleteDialog
 import com.bimbinganta.android.ui.components.ErrorBanner
-import com.bimbinganta.android.ui.components.SectionHeader
+import com.bimbinganta.android.ui.theme.tabularNumbers
 import com.bimbinganta.android.viewmodel.WorkspaceUiState
 import com.bimbinganta.shared.model.AdvisorDto
 import com.bimbinganta.shared.model.BimbinganConstants
 import com.bimbinganta.shared.model.StudentDto
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProjectSetupScreen(
     student: StudentDto,
@@ -110,7 +105,7 @@ fun ProjectSetupScreen(
     advisorToDelete?.let { adv ->
         ConfirmDeleteDialog(
             title = "Hapus Dosen Pembimbing?",
-            message = "Apakah Anda yakin ingin menghapus ${adv.name} (${adv.role}) dari proyek TA ini?",
+            message = "Apakah Anda yakin ingin menghapus ${adv.name} (${adv.role})?",
             onConfirm = {
                 onDeleteAdvisor(adv.id)
                 advisorToDelete = null
@@ -120,21 +115,28 @@ fun ProjectSetupScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(if (isEditMode) "Profil Proyek TA & Pembimbing" else "Siapkan Proyek Skripsi / TA")
-                },
-                navigationIcon = {
-                    if (onNavigateBack != null) {
+            BimbinganTopBar(
+                title = "Profil Proyek TA",
+                navigationIcon = if (isEditMode && onNavigateBack != null) {
+                    {
                         IconButton(onClick = onNavigateBack) {
-                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Kembali")
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = "Kembali",
+                            )
                         }
                     }
+                } else {
+                    null
                 },
                 actions = {
                     IconButton(onClick = onSwitchProfile) {
-                        Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = "Ganti Profil")
+                        Icon(
+                            imageVector = Icons.Outlined.ManageAccounts,
+                            contentDescription = "Ganti Profil",
+                        )
                     }
                 },
             )
@@ -145,254 +147,243 @@ fun ProjectSetupScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             if (!uiState.errorMessage.isNullOrBlank()) {
                 ErrorBanner(message = uiState.errorMessage, onDismiss = onDismissError)
             }
 
-            // Kartu Identitas Mahasiswa
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                ),
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = student.fullName,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                val metaParts = buildList {
+                    add(student.nim)
+                    add(student.studyProgram)
+                    if (student.email.isNotBlank()) add(student.email)
+                }
+                Text(
+                    text = metaParts.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall.tabularNumbers(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Tugas Akhir",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+
+                Text(
+                    text = "Judul skripsi",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    placeholder = { Text("Judul skripsi / tugas akhir") },
+                    minLines = 2,
+                    maxLines = 4,
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Text(
+                    text = "Tahun akademik",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                OutlinedTextField(
+                    value = academicYear,
+                    onValueChange = { academicYear = it },
+                    placeholder = { Text("2025/2026") },
+                    trailingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.DateRange,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Text(
+                    text = "Daftar bab",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Text(
-                        text = student.fullName,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                    Text(
-                        text = "NIM ${student.nim} • ${student.studyProgram}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
-                    )
-                    Text(
-                        text = student.email,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
-                    )
-                }
-            }
-
-            // Formulir Judul & Struktur Bab
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    SectionHeader(
-                        title = "Detail Tugas Akhir / Skripsi",
-                        subtitle = "Atur judul, tahun akademik, dan daftar bab yang akan dilacak.",
-                    )
-
-                    OutlinedTextField(
-                        value = title,
-                        onValueChange = { title = it },
-                        label = { Text("Judul Skripsi / Tugas Akhir") },
-                        placeholder = { Text("Contoh: Sistem Pendukung Keputusan Deteksi Dini...") },
-                        minLines = 2,
-                        maxLines = 4,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-
-                    OutlinedTextField(
-                        value = academicYear,
-                        onValueChange = { academicYear = it },
-                        label = { Text("Tahun Akademik") },
-                        placeholder = { Text("Contoh: 2025/2026") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-
-                    Text(
-                        text = "Daftar Bab Skripsi (Default Bab 1–5 + Kustom)",
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        chapters.forEach { chapter ->
-                            InputChip(
-                                selected = false,
-                                onClick = {},
-                                label = { Text(chapter, style = MaterialTheme.typography.labelMedium) },
-                                trailingIcon = {
-                                    if (chapters.size > 1) {
-                                        IconButton(
-                                            onClick = { chapters.remove(chapter) },
-                                            modifier = Modifier.size(18.dp),
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Close,
-                                                contentDescription = "Hapus bab",
-                                                modifier = Modifier.size(14.dp),
-                                            )
-                                        }
+                    chapters.forEach { chapter ->
+                        InputChip(
+                            selected = false,
+                            onClick = {},
+                            shape = MaterialTheme.shapes.small,
+                            label = { Text(chapter, style = MaterialTheme.typography.labelMedium) },
+                            trailingIcon = if (chapters.size > 1) {
+                                {
+                                    IconButton(
+                                        onClick = { chapters.remove(chapter) },
+                                        modifier = Modifier.size(18.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Close,
+                                            contentDescription = "Hapus $chapter",
+                                            modifier = Modifier.size(14.dp),
+                                        )
                                     }
-                                },
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        OutlinedTextField(
-                            value = customChapter,
-                            onValueChange = { customChapter = it },
-                            label = { Text("Tambah Bab Kustom") },
-                            placeholder = { Text("Mis. Lampiran / Proposal") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                        OutlinedButton(
-                            onClick = {
-                                val cleaned = customChapter.trim()
-                                if (cleaned.isNotEmpty() && cleaned !in chapters) {
-                                    chapters.add(cleaned)
-                                    customChapter = ""
                                 }
+                            } else {
+                                null
                             },
-                        ) {
-                            Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Text("Tambah")
-                        }
-                    }
-
-                    Button(
-                        onClick = { onSaveProject(title, academicYear, chapters.toList()) },
-                        enabled = !uiState.isMutating,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp),
-                        shape = RoundedCornerShape(12.dp),
-                    ) {
-                        Text(
-                            text = if (uiState.project == null) "Simpan Proyek TA" else "Perbarui Profil Proyek TA",
-                            fontWeight = FontWeight.SemiBold,
                         )
                     }
                 }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedTextField(
+                        value = customChapter,
+                        onValueChange = { customChapter = it },
+                        placeholder = { Text("Tambah bab") },
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        onClick = {
+                            val cleaned = customChapter.trim()
+                            if (cleaned.isNotEmpty() && cleaned !in chapters) {
+                                chapters.add(cleaned)
+                                customChapter = ""
+                            }
+                        },
+                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                    ) {
+                        Text("+ Tambah", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+
+                Button(
+                    onClick = { onSaveProject(title, academicYear, chapters.toList()) },
+                    enabled = !uiState.isMutating,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    shape = MaterialTheme.shapes.small,
+                ) {
+                    Text(
+                        text = if (uiState.project == null) "Simpan Proyek & Lanjut" else "Simpan Proyek",
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
 
-            // Manajemen Dosen Pembimbing 1 & 2
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    SectionHeader(
-                        title = "Dosen Pembimbing 1 & 2",
-                        subtitle = if (uiState.project == null) {
-                            "Simpan proyek TA di atas terlebih dahulu untuk menambahkan dosen pembimbing."
-                        } else {
-                            "Tambahkan Pembimbing 1 & Pembimbing 2 untuk pencatatan sesi dan Kartu Kendali PDF."
-                        },
+                    Text(
+                        text = "Dosen Pembimbing",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
                     )
-
-                    if (uiState.advisors.isEmpty()) {
-                        Text(
-                            text = "Belum ada dosen pembimbing terdaftar.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    } else {
-                        uiState.advisors.forEach { advisor ->
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                ),
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = advisor.role,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                        Text(
-                                            text = advisor.name,
-                                            style = MaterialTheme.typography.titleSmall,
-                                        )
-                                        if (!advisor.nidnNip.isNullOrBlank()) {
-                                            Text(
-                                                text = "NIP/NIDN: ${advisor.nidnNip}",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
-                                    }
-                                    Row {
-                                        IconButton(
-                                            onClick = {
-                                                editingAdvisor = advisor
-                                                showAdvisorDialog = true
-                                            },
-                                        ) {
-                                            Icon(Icons.Outlined.Edit, contentDescription = "Ubah pembimbing")
-                                        }
-                                        IconButton(onClick = { advisorToDelete = advisor }) {
-                                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "Hapus pembimbing")
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    OutlinedButton(
+                    TextButton(
                         onClick = {
                             editingAdvisor = null
                             showAdvisorDialog = true
                         },
                         enabled = uiState.project != null && !uiState.isMutating,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                     ) {
-                        Icon(Icons.Outlined.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.size(8.dp))
-                        Text("Tambah Dosen Pembimbing")
+                        Text("+ Tambah", fontWeight = FontWeight.SemiBold)
                     }
                 }
-            }
 
-            if (isEditMode && onNavigateBack != null) {
-                Button(
-                    onClick = onNavigateBack,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                ) {
-                    Text("Selesai & Kembali ke Beranda")
+                if (uiState.advisors.isEmpty()) {
+                    Text(
+                        text = "Belum ada dosen pembimbing.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        uiState.advisors.forEachIndexed { index, advisor ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = advisor.name,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onBackground,
+                                    )
+                                    val meta = buildString {
+                                        append(advisor.role)
+                                        if (!advisor.nidnNip.isNullOrBlank()) {
+                                            append(" · NIP ${advisor.nidnNip}")
+                                        }
+                                    }
+                                    Text(
+                                        text = meta,
+                                        style = MaterialTheme.typography.bodySmall.tabularNumbers(),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Row {
+                                    IconButton(
+                                        onClick = {
+                                            editingAdvisor = advisor
+                                            showAdvisorDialog = true
+                                        },
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Edit,
+                                            contentDescription = "Ubah pembimbing",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    IconButton(onClick = { advisorToDelete = advisor }) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.DeleteOutline,
+                                            contentDescription = "Hapus pembimbing",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                            if (index < uiState.advisors.lastIndex) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            }
+                        }
+                    }
                 }
             }
 
@@ -420,11 +411,11 @@ private fun AdvisorFormDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(if (initialAdvisor == null) "Tambah Dosen Pembimbing" else "Edit Dosen Pembimbing")
+            Text(if (initialAdvisor == null) "Tambah Pembimbing" else "Edit Pembimbing")
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Peran Pembimbing", style = MaterialTheme.typography.labelMedium)
+                Text("Peran", style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(BimbinganConstants.ADVISOR_ROLE_1, BimbinganConstants.ADVISOR_ROLE_2).forEach { role ->
                         FilterChip(
@@ -437,17 +428,19 @@ private fun AdvisorFormDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Nama Lengkap & Gelar") },
+                    label = { Text("Nama lengkap & gelar") },
                     placeholder = { Text("Contoh: Dr. Sari Wulandari, M.Kom.") },
                     singleLine = true,
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = nidnNip,
                     onValueChange = { nidnNip = it },
-                    label = { Text("NIP / NIDN (Opsional)") },
-                    placeholder = { Text("Untuk kop Kartu Kendali PDF") },
+                    label = { Text("NIP / NIDN (opsional)") },
+                    placeholder = { Text("Nomor induk dosen") },
                     singleLine = true,
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -460,12 +453,16 @@ private fun AdvisorFormDialog(
                     }
                 },
                 enabled = name.trim().length >= 2,
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
             ) {
                 Text("Simpan")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+            ) {
                 Text("Batal")
             }
         },
