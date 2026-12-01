@@ -1,19 +1,33 @@
 package com.bimbinganta.android.ui.navigation
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.EditCalendar
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.EditCalendar
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,6 +38,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -59,14 +74,39 @@ object BimbinganRoutes {
     fun sessionDetail(sessionId: String): String = "session/$sessionId"
 }
 
-private data class BottomNavTab(val route: String, val label: String, val icon: ImageVector)
+private data class BottomNavTab(val route: String, val label: String, val selectedIcon: ImageVector, val unselectedIcon: ImageVector)
 
 private val BOTTOM_TABS = listOf(
-    BottomNavTab(BimbinganRoutes.DASHBOARD, "Beranda", Icons.Outlined.Dashboard),
-    BottomNavTab(BimbinganRoutes.SESSIONS, "Bimbingan", Icons.Outlined.EditCalendar),
-    BottomNavTab(BimbinganRoutes.REVISIONS, "Revisi", Icons.Outlined.TaskAlt),
-    BottomNavTab(BimbinganRoutes.JOURNALS, "Jurnal", Icons.AutoMirrored.Outlined.MenuBook),
-    BottomNavTab(BimbinganRoutes.EXPORT, "Kartu PDF", Icons.Outlined.PictureAsPdf),
+    BottomNavTab(
+        route = BimbinganRoutes.DASHBOARD,
+        label = "Beranda",
+        selectedIcon = Icons.Filled.Dashboard,
+        unselectedIcon = Icons.Outlined.Dashboard,
+    ),
+    BottomNavTab(
+        route = BimbinganRoutes.SESSIONS,
+        label = "Bimbingan",
+        selectedIcon = Icons.Filled.EditCalendar,
+        unselectedIcon = Icons.Outlined.EditCalendar,
+    ),
+    BottomNavTab(
+        route = BimbinganRoutes.REVISIONS,
+        label = "Revisi",
+        selectedIcon = Icons.Filled.TaskAlt,
+        unselectedIcon = Icons.Outlined.TaskAlt,
+    ),
+    BottomNavTab(
+        route = BimbinganRoutes.JOURNALS,
+        label = "Jurnal",
+        selectedIcon = Icons.AutoMirrored.Filled.MenuBook,
+        unselectedIcon = Icons.AutoMirrored.Outlined.MenuBook,
+    ),
+    BottomNavTab(
+        route = BimbinganRoutes.EXPORT,
+        label = "Kartu PDF",
+        selectedIcon = Icons.Filled.PictureAsPdf,
+        unselectedIcon = Icons.Outlined.PictureAsPdf,
+    ),
 )
 
 @Composable
@@ -121,7 +161,9 @@ fun BimbinganAppRoot(
     }
 
     if (authState.isCheckingSession) {
-        LoadingView(message = "Menyiapkan ruang kerja BimbinganTA...")
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            LoadingView(message = "Menyiapkan ruang kerja...")
+        }
         return
     }
 
@@ -138,13 +180,18 @@ fun BimbinganAppRoot(
     }
 
     if (!workspaceState.hasLoadedOnce || workspaceState.isLoading) {
-        LoadingView(message = "Memuat profil Tugas Akhir Anda...")
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            LoadingView(message = "Memuat profil Tugas Akhir...")
+        }
         return
     }
 
     // Onboarding screen if student doesn't have a ThesisProject yet
     if (workspaceState.project == null) {
-        Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { padding ->
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+        ) { padding ->
             Box(modifier = Modifier.padding(padding)) {
                 ProjectSetupScreen(
                     student = student,
@@ -182,17 +229,37 @@ fun BimbinganAppRoot(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             if (showBottomBar) {
-                NavigationBar {
-                    BOTTOM_TABS.forEach { tab ->
-                        NavigationBarItem(
-                            selected = currentRoute == tab.route,
-                            onClick = { navigateToTab(tab.route) },
-                            icon = { Icon(tab.icon, contentDescription = tab.label) },
-                            label = { Text(tab.label, maxLines = 1) },
-                        )
+                Column {
+                    HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 0.dp,
+                    ) {
+                        BOTTOM_TABS.forEach { tab ->
+                            val isSelected = currentRoute == tab.route
+                            NavigationBarItem(
+                                selected = isSelected,
+                                onClick = { navigateToTab(tab.route) },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
+                                        contentDescription = tab.label,
+                                    )
+                                },
+                                label = { Text(tab.label, maxLines = 1) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                ),
+                            )
+                        }
                     }
                 }
             }
@@ -202,6 +269,10 @@ fun BimbinganAppRoot(
             navController = navController,
             startDestination = BimbinganRoutes.DASHBOARD,
             modifier = Modifier.padding(innerPadding),
+            enterTransition = { fadeIn(animationSpec = tween(200)) },
+            exitTransition = { fadeOut(animationSpec = tween(150)) },
+            popEnterTransition = { fadeIn(animationSpec = tween(200)) },
+            popExitTransition = { fadeOut(animationSpec = tween(150)) },
         ) {
             composable(BimbinganRoutes.DASHBOARD) {
                 DashboardScreen(
