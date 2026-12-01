@@ -3,11 +3,10 @@ package com.bimbinganta.android.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -28,15 +26,13 @@ import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.BookmarkAdded
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,10 +40,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,18 +52,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.bimbinganta.android.ui.components.BimbinganTopBar
 import com.bimbinganta.android.ui.components.ConfirmDeleteDialog
 import com.bimbinganta.android.ui.components.EmptyStateCard
 import com.bimbinganta.android.ui.components.ErrorBanner
 import com.bimbinganta.android.ui.components.SourceBadge
-import com.bimbinganta.android.ui.components.StatusPill
-import com.bimbinganta.android.ui.theme.AcademicEmerald
-import com.bimbinganta.android.ui.theme.AcademicEmeraldContainer
-import com.bimbinganta.android.ui.theme.AcademicOnEmeraldContainer
+import com.bimbinganta.android.ui.theme.BimbinganThemeTokens
+import com.bimbinganta.android.ui.theme.tabularNumbers
 import com.bimbinganta.android.util.FormatUtils
 import com.bimbinganta.android.viewmodel.JournalTab
 import com.bimbinganta.android.viewmodel.JournalsUiState
@@ -75,7 +72,7 @@ import com.bimbinganta.shared.model.CrossrefWorkItemDto
 import com.bimbinganta.shared.model.JournalReferenceDto
 import com.bimbinganta.shared.util.DoiNormalizer
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun JournalsScreen(
     projectId: String?,
@@ -115,8 +112,8 @@ fun JournalsScreen(
 
     referenceToDelete?.let { ref ->
         ConfirmDeleteDialog(
-            title = "Hapus Referensi dari Pustaka?",
-            message = "Referensi \"${ref.title.take(80)}\" akan dihapus dari Pustaka TA Anda.",
+            title = "Hapus Referensi?",
+            message = "Referensi \"${ref.title.take(80)}\" akan dihapus dari Pustaka TA.",
             onConfirm = {
                 onDeleteReference(ref.id)
                 referenceToDelete = null
@@ -126,14 +123,17 @@ fun JournalsScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = { Text("Jurnal DOI Crossref & Pustaka") },
+            BimbinganTopBar(
+                title = "Jurnal",
+                showDivider = false,
                 actions = {
-                    TextButton(onClick = { onToggleManualDialog(true) }) {
-                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.size(4.dp))
-                        Text("Manual")
+                    TextButton(
+                        onClick = { onToggleManualDialog(true) },
+                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                    ) {
+                        Text("+ Manual", fontWeight = FontWeight.SemiBold)
                     }
                 },
             )
@@ -144,7 +144,11 @@ fun JournalsScreen(
                 .fillMaxSize()
                 .padding(padding),
         ) {
-            PrimaryTabRow(selectedTabIndex = uiState.activeTab.ordinal) {
+            PrimaryTabRow(
+                selectedTabIndex = uiState.activeTab.ordinal,
+                containerColor = MaterialTheme.colorScheme.background,
+                contentColor = MaterialTheme.colorScheme.primary,
+            ) {
                 JournalTab.entries.forEach { tab ->
                     val label = if (tab == JournalTab.LIBRARY) {
                         "${tab.label} (${uiState.references.size})"
@@ -161,7 +165,7 @@ fun JournalsScreen(
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (!uiState.errorMessage.isNullOrBlank()) {
@@ -171,11 +175,14 @@ fun JournalsScreen(
                             if (uiState.activeTab != JournalTab.LIBRARY) {
                                 OutlinedButton(
                                     onClick = { onToggleManualDialog(true) },
-                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = MaterialTheme.shapes.small,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .defaultMinSize(minHeight = 48.dp),
                                 ) {
                                     Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.size(6.dp))
-                                    Text("Input Referensi Secara Manual (Fallback)")
+                                    Text("Input Referensi Manual")
                                 }
                             }
                         }
@@ -185,50 +192,35 @@ fun JournalsScreen(
                 when (uiState.activeTab) {
                     JournalTab.DOI -> {
                         item {
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(16.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = "Nomor atau URL DOI",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text(
-                                        text = "Pencarian Metadata Jurnal via Nomor DOI",
-                                        style = MaterialTheme.typography.titleSmall,
-                                    )
-                                    Text(
-                                        text = "Tempel nomor DOI (10.xxxx/...) atau tautan penuh " +
-                                            "https://doi.org/10.xxxx/... — awalan akan dibersihkan otomatis.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
                                     OutlinedTextField(
                                         value = uiState.doiQuery,
                                         onValueChange = onDoiQueryChange,
-                                        label = { Text("Nomor DOI atau URL DOI") },
                                         placeholder = { Text("10.1038/s41586-021-03292-x") },
+                                        leadingIcon = {
+                                            Icon(Icons.Outlined.Search, contentDescription = null)
+                                        },
                                         singleLine = true,
                                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                                         keyboardActions = KeyboardActions(onSearch = { onSearchDoi() }),
-                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = MaterialTheme.shapes.small,
+                                        modifier = Modifier.weight(1f),
                                     )
-                                    if (uiState.doiQuery.isNotBlank() &&
-                                        uiState.normalizedDoiPreview != uiState.doiQuery.trim()
-                                    ) {
-                                        Text(
-                                            text = "DOI ternormalisasi: ${uiState.normalizedDoiPreview}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary,
-                                        )
-                                    }
                                     Button(
                                         onClick = onSearchDoi,
                                         enabled = !uiState.isSearching && uiState.doiQuery.isNotBlank(),
-                                        modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = MaterialTheme.shapes.small,
+                                        modifier = Modifier.height(52.dp),
                                     ) {
                                         if (uiState.isSearching) {
                                             CircularProgressIndicator(
@@ -237,80 +229,84 @@ fun JournalsScreen(
                                                 color = MaterialTheme.colorScheme.onPrimary,
                                             )
                                         } else {
-                                            Icon(
-                                                Icons.Outlined.Search,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(18.dp),
-                                            )
-                                            Spacer(modifier = Modifier.size(6.dp))
-                                            Text("Cari di Crossref")
+                                            Text("Cari")
                                         }
                                     }
+                                }
+                                if (uiState.doiQuery.isNotBlank() &&
+                                    uiState.normalizedDoiPreview != uiState.doiQuery.trim()
+                                ) {
+                                    Text(
+                                        text = "DOI: ${uiState.normalizedDoiPreview}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
                                 }
                             }
                         }
 
                         if (uiState.lookupItems.isNotEmpty()) {
                             item {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                Spacer(modifier = Modifier.height(10.dp))
                                 Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    Text("Hasil Pencarian", style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        text = "HASIL",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                     uiState.lookupSource?.let { SourceBadge(source = it) }
                                 }
                             }
                             items(uiState.lookupItems, key = { it.doi }) { work ->
                                 val alreadySaved = DoiNormalizer.canonicalKey(work.doi) in uiState.savedDoiKeys
-                                CrossrefWorkCard(
+                                CrossrefWorkRow(
                                     work = work,
-                                    source = uiState.lookupSource ?: "crossref",
                                     alreadySaved = alreadySaved,
                                     isSaving = uiState.isSaving,
                                     onSave = { if (projectId != null) onSaveCrossrefWork(work) },
                                     onOpenDoi = { FormatUtils.openExternalUrl(context, work.url) },
                                 )
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             }
                         }
                     }
 
                     JournalTab.KEYWORD -> {
                         item {
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(16.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = "Judul, penulis, atau topik",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text(
-                                        text = "Cari Jurnal Crossref via Kata Kunci",
-                                        style = MaterialTheme.typography.titleSmall,
-                                    )
-                                    Text(
-                                        text = "Masukkan judul artikel, nama penulis, atau topik penelitian " +
-                                            "untuk menampilkan hingga 10 hasil relevan.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
                                     OutlinedTextField(
                                         value = uiState.keywordQuery,
                                         onValueChange = onKeywordQueryChange,
-                                        label = { Text("Judul / Penulis / Topik") },
-                                        placeholder = { Text("Contoh: transformer Indonesian sentiment analysis") },
+                                        placeholder = { Text("transformer sentiment analysis") },
+                                        leadingIcon = {
+                                            Icon(Icons.Outlined.Search, contentDescription = null)
+                                        },
                                         singleLine = true,
                                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                                         keyboardActions = KeyboardActions(onSearch = { onSearchKeyword() }),
-                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = MaterialTheme.shapes.small,
+                                        modifier = Modifier.weight(1f),
                                     )
                                     Button(
                                         onClick = onSearchKeyword,
                                         enabled = !uiState.isSearching && uiState.keywordQuery.trim().length >= 3,
-                                        modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = MaterialTheme.shapes.small,
+                                        modifier = Modifier.height(52.dp),
                                     ) {
                                         if (uiState.isSearching) {
                                             CircularProgressIndicator(
@@ -319,13 +315,7 @@ fun JournalsScreen(
                                                 color = MaterialTheme.colorScheme.onPrimary,
                                             )
                                         } else {
-                                            Icon(
-                                                Icons.Outlined.Search,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(18.dp),
-                                            )
-                                            Spacer(modifier = Modifier.size(6.dp))
-                                            Text("Cari Kata Kunci (Maks. 10)")
+                                            Text("Cari")
                                         }
                                     }
                                 }
@@ -334,27 +324,31 @@ fun JournalsScreen(
 
                         if (uiState.lookupItems.isNotEmpty()) {
                             item {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                Spacer(modifier = Modifier.height(10.dp))
                                 Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     Text(
-                                        text = "Hasil Crossref (${uiState.lookupItems.size})",
-                                        style = MaterialTheme.typography.titleSmall,
+                                        text = "HASIL (${uiState.lookupItems.size})",
+                                        style = MaterialTheme.typography.labelMedium.tabularNumbers(),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                     uiState.lookupSource?.let { SourceBadge(source = it) }
                                 }
                             }
                             items(uiState.lookupItems, key = { it.doi }) { work ->
                                 val alreadySaved = DoiNormalizer.canonicalKey(work.doi) in uiState.savedDoiKeys
-                                CrossrefWorkCard(
+                                CrossrefWorkRow(
                                     work = work,
-                                    source = uiState.lookupSource ?: "crossref",
                                     alreadySaved = alreadySaved,
                                     isSaving = uiState.isSaving,
                                     onSave = { if (projectId != null) onSaveCrossrefWork(work) },
                                     onOpenDoi = { FormatUtils.openExternalUrl(context, work.url) },
                                 )
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             }
                         }
                     }
@@ -364,9 +358,10 @@ fun JournalsScreen(
                             OutlinedTextField(
                                 value = uiState.libraryFilter,
                                 onValueChange = onLibraryFilterChange,
-                                label = { Text("Filter Pustaka TA (judul, penulis, jurnal, DOI)") },
+                                placeholder = { Text("Cari pustaka (judul, penulis, DOI)...") },
                                 leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                                 singleLine = true,
+                                shape = MaterialTheme.shapes.small,
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
@@ -376,16 +371,12 @@ fun JournalsScreen(
                                 EmptyStateCard(
                                     icon = Icons.AutoMirrored.Outlined.MenuBook,
                                     title = if (uiState.references.isEmpty()) {
-                                        "Pustaka Referensi Masih Kosong"
+                                        "Pustaka masih kosong"
                                     } else {
-                                        "Tidak Ada Referensi yang Cocok"
+                                        "Tidak ada referensi cocok"
                                     },
-                                    description = if (uiState.references.isEmpty()) {
-                                        "Cari jurnal ilmiah via DOI/Kata Kunci Crossref atau tambahkan buku/dokumen cetak secara manual."
-                                    } else {
-                                        "Ubah kata kunci pencarian di atas untuk menampilkan referensi tersimpan."
-                                    },
-                                    actionLabel = if (uiState.references.isEmpty()) "Input Referensi Manual" else null,
+                                    description = "",
+                                    actionLabel = if (uiState.references.isEmpty()) "+ Manual" else null,
                                     onActionClick = if (uiState.references.isEmpty()) {
                                         { onToggleManualDialog(true) }
                                     } else {
@@ -395,17 +386,17 @@ fun JournalsScreen(
                             }
                         } else {
                             items(uiState.filteredReferences, key = { it.id }) { ref ->
-                                SavedReferenceCard(
+                                SavedReferenceRow(
                                     reference = ref,
                                     onCopyApa7 = {
                                         val apa = onFormatApa7(ref)
                                         FormatUtils.copyToClipboard(context, "Sitasi APA 7th", apa)
-                                        onShowSnackbar("Sitasi APA 7th disalin ke papan klip.")
+                                        onShowSnackbar("Sitasi APA 7th disalin.")
                                     },
                                     onCopyIeee = {
                                         val ieee = onFormatIeee(ref)
                                         FormatUtils.copyToClipboard(context, "Sitasi IEEE", ieee)
-                                        onShowSnackbar("Sitasi IEEE disalin ke papan klip.")
+                                        onShowSnackbar("Sitasi IEEE disalin.")
                                     },
                                     onOpenDoi = {
                                         val targetUrl = ref.url ?: ref.doi?.let(DoiNormalizer::toUrl)
@@ -415,6 +406,7 @@ fun JournalsScreen(
                                     },
                                     onDelete = { referenceToDelete = ref },
                                 )
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             }
                         }
                     }
@@ -426,216 +418,197 @@ fun JournalsScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CrossrefWorkCard(
+private fun CrossrefWorkRow(
     work: CrossrefWorkItemDto,
-    source: String,
     alreadySaved: Boolean,
     isSaving: Boolean,
     onSave: () -> Unit,
     onOpenDoi: () -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        Text(
+            text = work.title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+
+        val metaParts = buildList {
+            add(FormatUtils.formatAuthorsShort(work.authors))
+            if (!work.containerTitle.isNullOrBlank()) add(work.containerTitle!!)
+            work.publishedYear?.let { add(it.toString()) }
+        }
+        Text(
+            text = metaParts.joinToString(" · "),
+            style = MaterialTheme.typography.bodySmall.tabularNumbers(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        Surface(
+            shape = MaterialTheme.shapes.extraSmall,
+            color = BimbinganThemeTokens.colors.tonalSurface,
         ) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                SourceBadge(source = source)
-                work.publishedYear?.let { year ->
-                    StatusPill(
-                        text = year.toString(),
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
             Text(
-                text = work.title,
-                style = MaterialTheme.typography.titleSmall,
-            )
-            Text(
-                text = FormatUtils.formatAuthorsShort(work.authors),
-                style = MaterialTheme.typography.bodySmall,
+                text = work.doi,
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            if (!work.containerTitle.isNullOrBlank()) {
-                Text(
-                    text = work.containerTitle!!,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.primary,
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedButton(
+                onClick = onSave,
+                enabled = !alreadySaved && !isSaving,
+                shape = MaterialTheme.shapes.small,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier.defaultMinSize(minHeight = 44.dp),
+            ) {
+                Icon(
+                    imageVector = if (alreadySaved) Icons.Outlined.BookmarkAdded else Icons.Outlined.BookmarkAdd,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
                 )
+                Spacer(modifier = Modifier.size(6.dp))
+                Text(if (alreadySaved) "Tersimpan" else "Simpan ke Pustaka")
             }
-            Text(
-                text = "DOI: ${work.doi}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            TextButton(
+                onClick = onOpenDoi,
+                modifier = Modifier.defaultMinSize(minHeight = 44.dp),
             ) {
-                OutlinedButton(
-                    onClick = onOpenDoi,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Outlined.OpenInNew,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.size(4.dp))
-                    Text("Buka DOI")
-                }
-                Button(
-                    onClick = onSave,
-                    enabled = !alreadySaved && !isSaving,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(
-                        imageVector = if (alreadySaved) Icons.Outlined.BookmarkAdded else Icons.Outlined.BookmarkAdd,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.size(4.dp))
-                    Text(if (alreadySaved) "Tersimpan" else "Simpan ke TA")
-                }
+                Text("Buka DOI")
+                Spacer(modifier = Modifier.size(4.dp))
+                Icon(
+                    Icons.AutoMirrored.Outlined.OpenInNew,
+                    contentDescription = null,
+                    modifier = Modifier.size(15.dp),
+                )
             }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SavedReferenceCard(
+private fun SavedReferenceRow(
     reference: JournalReferenceDto,
     onCopyApa7: () -> Unit,
     onCopyIeee: () -> Unit,
     onOpenDoi: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top,
         ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = reference.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                val metaParts = buildList {
+                    add(FormatUtils.formatAuthorsShort(reference.authors))
+                    if (!reference.containerTitle.isNullOrBlank()) add(reference.containerTitle!!)
+                    reference.publishedYear?.let { add(it.toString()) }
+                    if (reference.linkedRevisionIds.isNotEmpty()) {
+                        add("${reference.linkedRevisionIds.size} revisi")
+                    }
+                }
+                Text(
+                    text = metaParts.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall.tabularNumbers(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            IconButton(onClick = onDelete) {
+                Icon(
+                    Icons.Outlined.DeleteOutline,
+                    contentDescription = "Hapus referensi",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        if (!reference.doi.isNullOrBlank()) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                FlowRow(
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    SourceBadge(
-                        source = if (reference.isManual) "manual" else "crossref",
-                        isManual = reference.isManual,
-                    )
-                    reference.publishedYear?.let { year ->
-                        StatusPill(
-                            text = year.toString(),
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    if (reference.linkedRevisionIds.isNotEmpty()) {
-                        StatusPill(
-                            text = "${reference.linkedRevisionIds.size} revisi tertaut",
-                            containerColor = AcademicEmeraldContainer,
-                            contentColor = AcademicOnEmeraldContainer,
-                            icon = Icons.Outlined.Link,
-                        )
-                    }
-                }
-                IconButton(onClick = onDelete, modifier = Modifier.size(34.dp)) {
-                    Icon(
-                        Icons.Outlined.DeleteOutline,
-                        contentDescription = "Hapus referensi",
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-
-            Text(
-                text = reference.title,
-                style = MaterialTheme.typography.titleSmall,
-            )
-            Text(
-                text = FormatUtils.formatAuthorsShort(reference.authors),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (!reference.containerTitle.isNullOrBlank()) {
-                Text(
-                    text = reference.containerTitle!!,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
-            if (!reference.doi.isNullOrBlank()) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth(),
+                Surface(
+                    shape = MaterialTheme.shapes.extraSmall,
+                    color = BimbinganThemeTokens.colors.tonalSurface,
                 ) {
                     Text(
-                        text = "DOI: ${reference.doi}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = AcademicEmerald,
-                        modifier = Modifier.weight(1f),
+                        text = reference.doi!!,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                        color = BimbinganThemeTokens.colors.success,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                    TextButton(onClick = onOpenDoi) {
-                        Icon(
-                            Icons.AutoMirrored.Outlined.OpenInNew,
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Spacer(modifier = Modifier.size(4.dp))
-                        Text("Buka")
-                    }
+                }
+                TextButton(
+                    onClick = onOpenDoi,
+                    modifier = Modifier.defaultMinSize(minHeight = 40.dp),
+                ) {
+                    Text("Buka")
+                    Spacer(modifier = Modifier.size(4.dp))
+                    Icon(
+                        Icons.AutoMirrored.Outlined.OpenInNew,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                    )
                 }
             }
+        }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FilledTonalButton(
+                onClick = onCopyApa7,
+                modifier = Modifier
+                    .weight(1f)
+                    .defaultMinSize(minHeight = 42.dp),
+                shape = MaterialTheme.shapes.small,
             ) {
-                FilledTonalButton(
-                    onClick = onCopyApa7,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp),
-                ) {
-                    Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
-                    Spacer(modifier = Modifier.size(4.dp))
-                    Text("Salin APA 7th", style = MaterialTheme.typography.labelMedium)
-                }
-                FilledTonalButton(
-                    onClick = onCopyIeee,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp),
-                ) {
-                    Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
-                    Spacer(modifier = Modifier.size(4.dp))
-                    Text("Salin IEEE", style = MaterialTheme.typography.labelMedium)
-                }
+                Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
+                Spacer(modifier = Modifier.size(4.dp))
+                Text("Salin APA 7th", style = MaterialTheme.typography.labelMedium)
+            }
+            FilledTonalButton(
+                onClick = onCopyIeee,
+                modifier = Modifier
+                    .weight(1f)
+                    .defaultMinSize(minHeight = 42.dp),
+                shape = MaterialTheme.shapes.small,
+            ) {
+                Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
+                Spacer(modifier = Modifier.size(4.dp))
+                Text("Salin IEEE", style = MaterialTheme.typography.labelMedium)
             }
         }
     }
@@ -668,16 +641,12 @@ private fun ManualReferenceDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(
-                    text = "Gunakan formulir ini untuk buku cetak, peraturan, atau jurnal lokal yang belum terdaftar DOI Crossref.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
                     label = { Text("Judul Artikel / Buku *") },
                     minLines = 2,
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
@@ -686,6 +655,7 @@ private fun ManualReferenceDialog(
                     label = { Text("Penulis (pisahkan dengan ;)") },
                     placeholder = { Text("Contoh: Budi Santoso; Sari Wulandari") },
                     singleLine = true,
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
@@ -693,6 +663,7 @@ private fun ManualReferenceDialog(
                     onValueChange = { containerTitle = it },
                     label = { Text("Nama Jurnal / Penerbit") },
                     singleLine = true,
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
@@ -702,6 +673,7 @@ private fun ManualReferenceDialog(
                     placeholder = { Text("2025") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
@@ -709,6 +681,7 @@ private fun ManualReferenceDialog(
                     onValueChange = { doi = it },
                     label = { Text("DOI (Opsional)") },
                     singleLine = true,
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -717,12 +690,16 @@ private fun ManualReferenceDialog(
             Button(
                 onClick = { onSave(title, authors, containerTitle, year, doi) },
                 enabled = !isSaving && title.trim().length >= 3,
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
             ) {
-                Text("Simpan ke Pustaka")
+                Text("Simpan")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Batal") }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+            ) { Text("Batal") }
         },
     )
 }

@@ -1,8 +1,8 @@
 package com.bimbinganta.android.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,40 +13,47 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.FilterAltOff
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bimbinganta.android.data.PdfFileExporter
-import com.bimbinganta.android.ui.components.ApprovalStatusBadge
+import com.bimbinganta.android.ui.components.BimbinganTopBar
+import com.bimbinganta.android.ui.components.CompactDropdownFilter
 import com.bimbinganta.android.ui.components.DisclaimerBanner
 import com.bimbinganta.android.ui.components.EmptyStateCard
 import com.bimbinganta.android.ui.components.ErrorBanner
-import com.bimbinganta.android.ui.components.SectionHeader
+import com.bimbinganta.android.ui.components.ScholarCard
+import com.bimbinganta.android.ui.components.StatusDotLabel
+import com.bimbinganta.android.ui.components.TonalSectionCard
+import com.bimbinganta.android.ui.components.approvalDotColor
+import com.bimbinganta.android.ui.theme.BimbinganThemeTokens
+import com.bimbinganta.android.ui.theme.tabularNumbers
 import com.bimbinganta.android.util.FormatUtils
 import com.bimbinganta.android.viewmodel.ExportPdfResult
 import com.bimbinganta.android.viewmodel.ExportPdfUiState
@@ -54,7 +61,6 @@ import com.bimbinganta.android.viewmodel.WorkspaceUiState
 import com.bimbinganta.shared.model.StudentDto
 import com.bimbinganta.shared.model.SupervisionSessionDto
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExportPdfScreen(
     student: StudentDto,
@@ -75,10 +81,13 @@ fun ExportPdfScreen(
         exportState.fromDate.isNotBlank() ||
         exportState.toDate.isNotBlank()
 
+    var advisorMenuExpanded by remember { mutableStateOf(false) }
+
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = { Text("Kartu Kendali Bimbingan PDF") },
+            BimbinganTopBar(
+                title = "Kartu PDF",
                 actions = {
                     if (hasFilter) {
                         IconButton(onClick = onResetFilters) {
@@ -93,262 +102,307 @@ fun ExportPdfScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (!exportState.errorMessage.isNullOrBlank()) {
                 item { ErrorBanner(message = exportState.errorMessage, onDismiss = onDismissError) }
             }
 
+            // Compact Filter Controls + Primary Actions
             item {
-                DisclaimerBanner(
-                    text = "PDF Kartu Kendali Bimbingan mencakup kolom tanda tangan fisik (basah) " +
-                        "di setiap baris sesi dan blok pengesahan bawah halaman untuk disahkan langsung " +
-                        "oleh dosen pembimbing sesuai ketentuan kampus.",
-                )
-            }
-
-            // Filter Pembimbing & Rentang Tanggal
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        SectionHeader(
-                            title = "Pengaturan Cetak Kartu Kendali",
-                            subtitle = "Filter berdasarkan Pembimbing 1 / Pembimbing 2 dan rentang tanggal.",
-                        )
-
-                        Text("Pilih Dosen Pembimbing", style = MaterialTheme.typography.labelMedium)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            FilterChip(
-                                selected = exportState.selectedAdvisorId == null,
-                                onClick = { onSelectAdvisor(null) },
-                                label = { Text("Semua Pembimbing") },
+                        Box {
+                            CompactDropdownFilter(
+                                selectedLabel = selectedAdvisor?.name ?: "Semua Pembimbing",
+                                isActive = exportState.selectedAdvisorId != null,
+                                onClick = { advisorMenuExpanded = true },
                             )
-                            workspaceState.advisors.forEach { adv ->
-                                FilterChip(
-                                    selected = exportState.selectedAdvisorId == adv.id,
-                                    onClick = { onSelectAdvisor(adv.id) },
-                                    label = { Text("${adv.role}: ${adv.name}") },
-                                )
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            OutlinedTextField(
-                                value = exportState.fromDate,
-                                onValueChange = onFromDateChange,
-                                label = { Text("Dari Tanggal") },
-                                placeholder = { Text("YYYY-MM-DD") },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f),
-                            )
-                            OutlinedTextField(
-                                value = exportState.toDate,
-                                onValueChange = onToDateChange,
-                                label = { Text("Sampai Tanggal") },
-                                placeholder = { Text("YYYY-MM-DD") },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Button(
-                                onClick = {
-                                    onExportPdf { result ->
-                                        val file = PdfFileExporter.savePdfToCache(
-                                            context,
-                                            result.fileName,
-                                            result.bytes,
-                                        )
-                                        PdfFileExporter.sharePdf(context, file)
-                                        onShowSnackbar("PDF Kartu Kendali dibuat & siap dibagikan (${result.fileName}).")
-                                    }
-                                },
-                                enabled = !exportState.isExporting && workspaceState.project != null,
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp),
+                            DropdownMenu(
+                                expanded = advisorMenuExpanded,
+                                onDismissRequest = { advisorMenuExpanded = false },
                             ) {
-                                if (exportState.isExporting) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
-                                        strokeWidth = 2.dp,
-                                        color = MaterialTheme.colorScheme.onPrimary,
+                                DropdownMenuItem(
+                                    text = { Text("Semua Pembimbing") },
+                                    onClick = {
+                                        onSelectAdvisor(null)
+                                        advisorMenuExpanded = false
+                                    },
+                                )
+                                workspaceState.advisors.forEach { adv ->
+                                    DropdownMenuItem(
+                                        text = { Text("${adv.role} · ${adv.name}") },
+                                        onClick = {
+                                            onSelectAdvisor(adv.id)
+                                            advisorMenuExpanded = false
+                                        },
                                     )
-                                } else {
-                                    Icon(
-                                        Icons.Outlined.Share,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                    Spacer(modifier = Modifier.size(6.dp))
-                                    Text("Ekspor & Bagikan")
                                 }
                             }
-                            OutlinedButton(
-                                onClick = {
-                                    onExportPdf { result ->
-                                        val file = PdfFileExporter.savePdfToCache(
-                                            context,
-                                            result.fileName,
-                                            result.bytes,
-                                        )
-                                        PdfFileExporter.openPdf(context, file)
-                                        onShowSnackbar("Membuka pratinjau ${result.fileName}...")
-                                    }
-                                },
-                                enabled = !exportState.isExporting && workspaceState.project != null,
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp),
-                            ) {
-                                Icon(
-                                    Icons.AutoMirrored.Outlined.OpenInNew,
-                                    contentDescription = null,
+                        }
+                        Spacer(modifier = Modifier.weight(1f))
+                        Text(
+                            text = "${previewSessions.size} sesi",
+                            style = MaterialTheme.typography.labelMedium.tabularNumbers(),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedTextField(
+                            value = exportState.fromDate,
+                            onValueChange = onFromDateChange,
+                            label = { Text("Dari") },
+                            placeholder = { Text("YYYY-MM-DD") },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodySmall.tabularNumbers(),
+                            shape = MaterialTheme.shapes.small,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = exportState.toDate,
+                            onValueChange = onToDateChange,
+                            label = { Text("Sampai") },
+                            placeholder = { Text("YYYY-MM-DD") },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodySmall.tabularNumbers(),
+                            shape = MaterialTheme.shapes.small,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Button(
+                            onClick = {
+                                onExportPdf { result ->
+                                    val file = PdfFileExporter.savePdfToCache(
+                                        context,
+                                        result.fileName,
+                                        result.bytes,
+                                    )
+                                    PdfFileExporter.sharePdf(context, file)
+                                    onShowSnackbar("PDF siap dibagikan (${result.fileName}).")
+                                }
+                            },
+                            enabled = !exportState.isExporting && workspaceState.project != null,
+                            shape = MaterialTheme.shapes.small,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp),
+                        ) {
+                            if (exportState.isExporting) {
+                                CircularProgressIndicator(
                                     modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary,
                                 )
+                            } else {
+                                Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.size(6.dp))
-                                Text("Buka PDF")
+                                Text("Unduh & Bagikan", maxLines = 1)
                             }
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                onExportPdf { result ->
+                                    val file = PdfFileExporter.savePdfToCache(
+                                        context,
+                                        result.fileName,
+                                        result.bytes,
+                                    )
+                                    PdfFileExporter.openPdf(context, file)
+                                    onShowSnackbar("Membuka ${result.fileName}...")
+                                }
+                            },
+                            enabled = !exportState.isExporting && workspaceState.project != null,
+                            shape = MaterialTheme.shapes.small,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp),
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Outlined.OpenInNew,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.size(6.dp))
+                            Text("Buka PDF", maxLines = 1)
                         }
                     }
                 }
             }
 
-            // Ringkasan Kop Dokumen
+            // A4 Paper Preview Moment
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                    ),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                ScholarCard(contentPadding = PaddingValues(18.dp)) {
+                    Text(
+                        text = "PRATINJAU KARTU KENDALI",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Kartu Kendali Bimbingan Tugas Akhir",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = student.studyProgram.uppercase(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    TonalSectionCard(contentPadding = PaddingValues(12.dp)) {
+                        Text(
+                            text = "${student.fullName} · ${student.nim} · TA ${workspaceState.project?.academicYear ?: "-"}",
+                            style = MaterialTheme.typography.labelMedium.tabularNumbers(),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = workspaceState.project?.title ?: "-",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
-                            text = "PRATINJAU KOP KARTU KENDALI",
+                            text = "SESI / TANGGAL / FOKUS",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            text = "${student.fullName} (NIM: ${student.nim})",
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                        Text(
-                            text = "${student.studyProgram} • TA ${workspaceState.project?.academicYear ?: "-"}",
-                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
-                            text = "Judul: ${workspaceState.project?.title ?: "-"}",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        Text(
-                            text = if (selectedAdvisor != null) {
-                                "Pembimbing: ${selectedAdvisor.name} (${selectedAdvisor.role})${selectedAdvisor.nidnNip?.let {
-                                    " • NIP/NIDN: $it"
-                                } ?: ""}"
-                            } else {
-                                "Pembimbing: Semua Dosen Pembimbing"
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
+                            text = "STATUS",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                }
-            }
 
-            // Pratinjau Baris Sesi yang Akan Dicetak
-            item {
-                SectionHeader(
-                    title = "Pratinjau Sesi yang Dicetak (${previewSessions.size})",
-                    subtitle = "Setiap baris pada PDF dilengkapi kolom Paraf / TTD Fisik (Basah).",
-                )
-            }
+                    Spacer(modifier = Modifier.height(8.dp))
 
-            if (previewSessions.isEmpty()) {
-                item {
-                    EmptyStateCard(
-                        icon = Icons.Outlined.PictureAsPdf,
-                        title = "Tidak Ada Sesi pada Filter Ini",
-                        description = "Belum ada sesi bimbingan yang cocok dengan pembimbing dan rentang tanggal " +
-                            "yang dipilih. Anda tetap dapat mencetak formulir kosong atau ubah filter.",
-                        actionLabel = if (hasFilter) "Reset Filter" else null,
-                        onActionClick = if (hasFilter) onResetFilters else null,
-                    )
-                }
-            } else {
-                itemsIndexed(previewSessions, key = { _, s -> s.id }) { index, session ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
+                    if (previewSessions.isEmpty()) {
+                        EmptyStateCard(
+                            icon = Icons.Outlined.PictureAsPdf,
+                            title = "Tidak ada sesi pada filter ini",
+                            description = "",
+                            actionLabel = if (hasFilter) "Reset Filter" else null,
+                            onActionClick = if (hasFilter) onResetFilters else null,
+                        )
+                    } else {
+                        previewSessions.forEachIndexed { index, session ->
+                            val dotColor = approvalDotColor(session.approvalStatus)
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 8.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
+                                verticalAlignment = Alignment.Top,
                             ) {
-                                Text(
-                                    text = "#${index + 1} • ${FormatUtils.formatDateId(
-                                        session.sessionDate,
-                                        shortMonth = true,
-                                    )}",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                                ApprovalStatusBadge(session.approvalStatus)
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = "#${(index + 1).toString().padStart(2, '0')} · ${
+                                            FormatUtils.formatDateId(session.sessionDate, shortMonth = true)
+                                        } · ${session.chapterFocus}",
+                                        style = MaterialTheme.typography.labelLarge.tabularNumbers(),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = "${session.advisorName} · ${session.summaryNotes}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                Spacer(modifier = Modifier.size(8.dp))
+                                Surface(
+                                    shape = MaterialTheme.shapes.extraLarge,
+                                    color = BimbinganThemeTokens.colors.tonalSurface,
+                                ) {
+                                    StatusDotLabel(
+                                        label = session.approvalStatus.label,
+                                        dotColor = dotColor,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    )
+                                }
                             }
-                            Text(
-                                text = "${session.chapterFocus} (${session.method.label})",
-                                style = MaterialTheme.typography.titleSmall,
-                            )
-                            Text(
-                                text = session.advisorName,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(
-                                text = session.summaryNotes,
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                            if (session.revisions.isNotEmpty()) {
-                                Text(
-                                    text = "${session.revisions.size} item revisi termasuk dalam ringkasan baris ini.",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                            if (index < previewSessions.lastIndex) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            }
+                        }
+                    }
+
+                    if (workspaceState.advisors.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            workspaceState.advisors.take(2).forEach { advisor ->
+                                TonalSectionCard(
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(10.dp),
+                                ) {
+                                    Text(
+                                        text = advisor.role.uppercase(),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = advisor.name,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (!advisor.nidnNip.isNullOrBlank()) {
+                                        Text(
+                                            text = "NIP ${advisor.nidnNip}",
+                                            style = MaterialTheme.typography.labelSmall.tabularNumbers(),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
+            }
+
+            item {
+                DisclaimerBanner(
+                    text = "PDF Kartu Kendali mencakup kolom tanda tangan fisik di setiap baris sesi untuk pengesahan dosen.",
+                )
             }
 
             item { Spacer(modifier = Modifier.height(16.dp)) }
