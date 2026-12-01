@@ -64,6 +64,7 @@ import com.bimbinganta.android.ui.components.SectionHeader
 import com.bimbinganta.android.ui.components.StatusDotLabel
 import com.bimbinganta.android.ui.components.TonalSectionCard
 import com.bimbinganta.android.ui.components.approvalDotColor
+import com.bimbinganta.android.ui.components.compactLabel
 import com.bimbinganta.android.ui.components.priorityDotColor
 import com.bimbinganta.android.ui.theme.BimbinganThemeTokens
 import com.bimbinganta.android.ui.theme.tabularNumbers
@@ -282,14 +283,16 @@ fun SessionDetailScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         StatusDotLabel(
-                            label = session.approvalStatus.label,
+                            label = session.approvalStatus.compactLabel(),
                             dotColor = statusDotColor,
                             textColor = statusDotColor,
+                            modifier = Modifier.weight(1f, fill = false),
                         )
                         Text(
                             text = "· ${FormatUtils.formatDateId(session.sessionDate, shortMonth = true)}",
                             style = MaterialTheme.typography.labelMedium.tabularNumbers(),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
                         )
                     }
 
@@ -448,7 +451,7 @@ fun RevisionItemCard(
                 modifier = Modifier.weight(1f),
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
+                IconButton(onClick = onEdit) {
                     Icon(
                         imageVector = Icons.Outlined.Edit,
                         contentDescription = "Edit revisi",
@@ -456,7 +459,7 @@ fun RevisionItemCard(
                         modifier = Modifier.size(18.dp),
                     )
                 }
-                IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
+                IconButton(onClick = onDelete) {
                     Icon(
                         imageVector = Icons.Outlined.DeleteOutline,
                         contentDescription = "Hapus revisi",
@@ -506,7 +509,7 @@ fun RevisionItemCard(
                 revision.references.forEach { ref ->
                     InputChip(
                         selected = false,
-                        onClick = {},
+                        onClick = { onUnlinkReference(ref.id) },
                         shape = MaterialTheme.shapes.small,
                         leadingIcon = {
                             Icon(
@@ -526,16 +529,11 @@ fun RevisionItemCard(
                             )
                         },
                         trailingIcon = {
-                            IconButton(
-                                onClick = { onUnlinkReference(ref.id) },
-                                modifier = Modifier.size(18.dp),
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Close,
-                                    contentDescription = "Lepas tautan jurnal",
-                                    modifier = Modifier.size(14.dp),
-                                )
-                            }
+                            Icon(
+                                Icons.Outlined.Close,
+                                contentDescription = "Lepas tautan jurnal",
+                                modifier = Modifier.size(16.dp),
+                            )
                         },
                     )
                 }

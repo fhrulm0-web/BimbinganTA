@@ -228,23 +228,19 @@ fun ProjectSetupScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     chapters.forEach { chapter ->
+                        val canRemove = chapters.size > 1
                         InputChip(
                             selected = false,
-                            onClick = {},
+                            onClick = { if (canRemove) chapters.remove(chapter) },
                             shape = MaterialTheme.shapes.small,
                             label = { Text(chapter, style = MaterialTheme.typography.labelMedium) },
-                            trailingIcon = if (chapters.size > 1) {
+                            trailingIcon = if (canRemove) {
                                 {
-                                    IconButton(
-                                        onClick = { chapters.remove(chapter) },
-                                        modifier = Modifier.size(18.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Close,
-                                            contentDescription = "Hapus $chapter",
-                                            modifier = Modifier.size(14.dp),
-                                        )
-                                    }
+                                    Icon(
+                                        imageVector = Icons.Outlined.Close,
+                                        contentDescription = "Hapus $chapter",
+                                        modifier = Modifier.size(16.dp),
+                                    )
                                 }
                             } else {
                                 null

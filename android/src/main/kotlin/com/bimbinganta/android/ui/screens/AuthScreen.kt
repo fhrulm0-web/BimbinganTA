@@ -76,7 +76,12 @@ fun AuthScreen(
                     title = "Buat profil baru",
                     navigationIcon = if (hasProfiles) {
                         {
-                            IconButton(onClick = { showCreateForm = false }) {
+                            IconButton(
+                                onClick = {
+                                    showCreateForm = false
+                                    onDismissError()
+                                },
+                            ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                                     contentDescription = "Kembali",
@@ -248,7 +253,10 @@ fun AuthScreen(
                 }
 
                 OutlinedButton(
-                    onClick = { showCreateForm = true },
+                    onClick = {
+                        onDismissError()
+                        showCreateForm = true
+                    },
                     enabled = !uiState.isSubmitting,
                     modifier = Modifier
                         .fillMaxWidth()

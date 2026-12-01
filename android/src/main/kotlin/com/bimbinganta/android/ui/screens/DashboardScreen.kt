@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -49,6 +50,7 @@ import com.bimbinganta.android.ui.components.SectionHeader
 import com.bimbinganta.android.ui.components.StatusDotLabel
 import com.bimbinganta.android.ui.components.TonalSectionCard
 import com.bimbinganta.android.ui.components.approvalDotColor
+import com.bimbinganta.android.ui.components.compactLabel
 import com.bimbinganta.android.ui.theme.BimbinganThemeTokens
 import com.bimbinganta.android.ui.theme.tabularNumbers
 import com.bimbinganta.android.util.FormatUtils
@@ -166,23 +168,25 @@ fun DashboardScreen(
                             onClick = onQuickAddSession,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(46.dp),
+                                .defaultMinSize(minHeight = 48.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                             shape = MaterialTheme.shapes.small,
                         ) {
                             Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.size(6.dp))
-                            Text("Catat Sesi", maxLines = 1)
+                            Text("Catat Sesi", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         OutlinedButton(
                             onClick = onOpenExportPdf,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(46.dp),
+                                .defaultMinSize(minHeight = 48.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                             shape = MaterialTheme.shapes.small,
                         ) {
                             Icon(Icons.Outlined.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.size(6.dp))
-                            Text("Kartu PDF", maxLines = 1)
+                            Text("Kartu PDF", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -382,7 +386,7 @@ fun DashboardScreen(
                                         )
                                         Spacer(modifier = Modifier.size(8.dp))
                                         Text(
-                                            text = session.approvalStatus.label,
+                                            text = session.approvalStatus.compactLabel(),
                                             style = MaterialTheme.typography.labelMedium,
                                             color = statusColor,
                                             fontWeight = FontWeight.Medium,

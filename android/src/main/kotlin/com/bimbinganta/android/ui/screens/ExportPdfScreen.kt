@@ -52,6 +52,7 @@ import com.bimbinganta.android.ui.components.ScholarCard
 import com.bimbinganta.android.ui.components.StatusDotLabel
 import com.bimbinganta.android.ui.components.TonalSectionCard
 import com.bimbinganta.android.ui.components.approvalDotColor
+import com.bimbinganta.android.ui.components.compactLabel
 import com.bimbinganta.android.ui.theme.BimbinganThemeTokens
 import com.bimbinganta.android.ui.theme.tabularNumbers
 import com.bimbinganta.android.util.FormatUtils
@@ -117,7 +118,10 @@ fun ExportPdfScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box {
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
                             CompactDropdownFilter(
                                 selectedLabel = selectedAdvisor?.name ?: "Semua Pembimbing",
                                 isActive = exportState.selectedAdvisorId != null,
@@ -145,11 +149,11 @@ fun ExportPdfScreen(
                                 }
                             }
                         }
-                        Spacer(modifier = Modifier.weight(1f))
                         Text(
                             text = "${previewSessions.size} sesi",
                             style = MaterialTheme.typography.labelMedium.tabularNumbers(),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
                         )
                     }
 
@@ -197,6 +201,7 @@ fun ExportPdfScreen(
                             },
                             enabled = !exportState.isExporting && workspaceState.project != null,
                             shape = MaterialTheme.shapes.small,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp),
@@ -210,7 +215,7 @@ fun ExportPdfScreen(
                             } else {
                                 Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.size(6.dp))
-                                Text("Unduh & Bagikan", maxLines = 1)
+                                Text("Bagikan PDF", maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                         OutlinedButton(
@@ -227,6 +232,7 @@ fun ExportPdfScreen(
                             },
                             enabled = !exportState.isExporting && workspaceState.project != null,
                             shape = MaterialTheme.shapes.small,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                             modifier = Modifier
                                 .weight(1f)
@@ -238,7 +244,7 @@ fun ExportPdfScreen(
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(modifier = Modifier.size(6.dp))
-                            Text("Buka PDF", maxLines = 1)
+                            Text("Buka PDF", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -346,7 +352,7 @@ fun ExportPdfScreen(
                                     color = BimbinganThemeTokens.colors.tonalSurface,
                                 ) {
                                     StatusDotLabel(
-                                        label = session.approvalStatus.label,
+                                        label = session.approvalStatus.compactLabel(),
                                         dotColor = dotColor,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                     )

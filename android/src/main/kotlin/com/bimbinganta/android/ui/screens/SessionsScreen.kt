@@ -59,6 +59,7 @@ import com.bimbinganta.android.ui.components.ErrorBanner
 import com.bimbinganta.android.ui.components.FilterChipStrip
 import com.bimbinganta.android.ui.components.StatusDotLabel
 import com.bimbinganta.android.ui.components.approvalDotColor
+import com.bimbinganta.android.ui.components.compactLabel
 import com.bimbinganta.android.ui.theme.tabularNumbers
 import com.bimbinganta.android.util.FormatUtils
 import com.bimbinganta.android.viewmodel.WorkspaceUiState
@@ -299,7 +300,7 @@ fun SessionsScreen(
                             )
                             Spacer(modifier = Modifier.size(8.dp))
                             StatusDotLabel(
-                                label = session.approvalStatus.label,
+                                label = session.approvalStatus.compactLabel(),
                                 dotColor = dotColor,
                                 textColor = dotColor,
                             )

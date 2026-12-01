@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.BookmarkAdded
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Search
@@ -360,6 +361,15 @@ fun JournalsScreen(
                                 onValueChange = onLibraryFilterChange,
                                 placeholder = { Text("Cari pustaka (judul, penulis, DOI)...") },
                                 leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                                trailingIcon = if (uiState.libraryFilter.isNotEmpty()) {
+                                    {
+                                        IconButton(onClick = { onLibraryFilterChange("") }) {
+                                            Icon(Icons.Outlined.Close, contentDescription = "Reset filter pustaka")
+                                        }
+                                    }
+                                } else {
+                                    null
+                                },
                                 singleLine = true,
                                 shape = MaterialTheme.shapes.small,
                                 modifier = Modifier.fillMaxWidth(),
@@ -376,11 +386,11 @@ fun JournalsScreen(
                                         "Tidak ada referensi cocok"
                                     },
                                     description = "",
-                                    actionLabel = if (uiState.references.isEmpty()) "+ Manual" else null,
+                                    actionLabel = if (uiState.references.isEmpty()) "+ Manual" else "Reset Filter",
                                     onActionClick = if (uiState.references.isEmpty()) {
                                         { onToggleManualDialog(true) }
                                     } else {
-                                        null
+                                        { onLibraryFilterChange("") }
                                     },
                                 )
                             }
@@ -559,6 +569,7 @@ private fun SavedReferenceRow(
                 Surface(
                     shape = MaterialTheme.shapes.extraSmall,
                     color = BimbinganThemeTokens.colors.tonalSurface,
+                    modifier = Modifier.weight(1f, fill = false),
                 ) {
                     Text(
                         text = reference.doi!!,
@@ -569,9 +580,10 @@ private fun SavedReferenceRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                Spacer(modifier = Modifier.size(8.dp))
                 TextButton(
                     onClick = onOpenDoi,
-                    modifier = Modifier.defaultMinSize(minHeight = 40.dp),
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                 ) {
                     Text("Buka")
                     Spacer(modifier = Modifier.size(4.dp))

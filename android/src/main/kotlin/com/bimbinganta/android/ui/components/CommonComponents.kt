@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -238,7 +239,9 @@ fun CompactDropdownFilter(selectedLabel: String, isActive: Boolean, onClick: () 
     }
     Surface(
         onClick = onClick,
-        modifier = modifier.defaultMinSize(minHeight = 36.dp),
+        modifier = modifier
+            .defaultMinSize(minHeight = 36.dp)
+            .widthIn(max = 172.dp),
         shape = MaterialTheme.shapes.small,
         color = containerColor,
         contentColor = contentColor,
@@ -254,6 +257,7 @@ fun CompactDropdownFilter(selectedLabel: String, isActive: Boolean, onClick: () 
                 style = MaterialTheme.typography.labelMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
             Icon(
                 imageVector = Icons.Outlined.KeyboardArrowDown,
@@ -448,7 +452,7 @@ fun ErrorBanner(message: String, onRetry: (() -> Unit)? = null, onDismiss: (() -
             Icon(
                 imageVector = Icons.Outlined.ErrorOutline,
                 contentDescription = null,
-                tint = scheme.error,
+                tint = scheme.onErrorContainer,
                 modifier = Modifier.size(20.dp),
             )
             Text(
@@ -462,14 +466,14 @@ fun ErrorBanner(message: String, onRetry: (() -> Unit)? = null, onDismiss: (() -
                     onClick = onRetry,
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                 ) {
-                    Text("Coba Lagi", color = scheme.error)
+                    Text("Coba Lagi", color = scheme.onErrorContainer)
                 }
             } else if (onDismiss != null) {
                 TextButton(
                     onClick = onDismiss,
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                 ) {
-                    Text("Tutup", color = scheme.error)
+                    Text("Tutup", color = scheme.onErrorContainer)
                 }
             }
         }

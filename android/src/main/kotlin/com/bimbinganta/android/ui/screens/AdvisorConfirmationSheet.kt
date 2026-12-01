@@ -2,7 +2,6 @@ package com.bimbinganta.android.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,11 +42,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bimbinganta.android.ui.components.StatusDotLabel
 import com.bimbinganta.android.ui.components.TonalSectionCard
 import com.bimbinganta.android.ui.components.approvalDotColor
+import com.bimbinganta.android.ui.components.compactLabel
 import com.bimbinganta.android.ui.theme.BimbinganThemeTokens
 import com.bimbinganta.android.util.FormatUtils
 import com.bimbinganta.shared.model.ApprovalStatus
@@ -99,13 +100,16 @@ fun AdvisorConfirmationSheet(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = "Konfirmasi Dosen",
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
                 Surface(
                     shape = MaterialTheme.shapes.extraLarge,
@@ -113,7 +117,7 @@ fun AdvisorConfirmationSheet(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
                     StatusDotLabel(
-                        label = session.approvalStatus.label,
+                        label = session.approvalStatus.compactLabel(),
                         dotColor = approvalDotColor(session.approvalStatus),
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                     )
@@ -124,7 +128,7 @@ fun AdvisorConfirmationSheet(
             TonalSectionCard(contentPadding = PaddingValues(14.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -136,8 +140,10 @@ fun AdvisorConfirmationSheet(
                         text = session.advisorName,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.End,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                     )
                 }
 
@@ -163,13 +169,14 @@ fun AdvisorConfirmationSheet(
                             onShowSnackbar("Ringkasan progres disalin.")
                         },
                         shape = MaterialTheme.shapes.small,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .defaultMinSize(minHeight = 44.dp),
+                            .defaultMinSize(minHeight = 48.dp),
                     ) {
                         Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.size(6.dp))
-                        Text("Salin Pesan", maxLines = 1)
+                        Text("Salin Pesan", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     FilledTonalButton(
                         onClick = {
@@ -179,13 +186,14 @@ fun AdvisorConfirmationSheet(
                             FormatUtils.shareToWhatsAppOrChooser(context, whatsappSummary)
                         },
                         shape = MaterialTheme.shapes.small,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .defaultMinSize(minHeight = 44.dp),
+                            .defaultMinSize(minHeight = 48.dp),
                     ) {
                         Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.size(6.dp))
-                        Text("Buka WhatsApp", maxLines = 1)
+                        Text("WhatsApp", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -215,18 +223,17 @@ fun AdvisorConfirmationSheet(
                         ).forEach { (status, shortLabel) ->
                             val isSelected = selectedDecision == status
                             Surface(
+                                onClick = {
+                                    selectedDecision = status
+                                    if (status != ApprovalStatus.NEEDS_REVISION) {
+                                        noteError = null
+                                    }
+                                },
                                 shape = MaterialTheme.shapes.extraSmall,
                                 color = if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .defaultMinSize(minHeight = 40.dp)
-                                    .clip(MaterialTheme.shapes.extraSmall)
-                                    .clickable {
-                                        selectedDecision = status
-                                        if (status != ApprovalStatus.NEEDS_REVISION) {
-                                            noteError = null
-                                        }
-                                    },
+                                    .defaultMinSize(minHeight = 48.dp),
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
@@ -250,6 +257,7 @@ fun AdvisorConfirmationSheet(
                                             MaterialTheme.colorScheme.onSurfaceVariant
                                         },
                                         maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }
@@ -302,7 +310,7 @@ fun AdvisorConfirmationSheet(
                 shape = MaterialTheme.shapes.small,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp),
+                    .defaultMinSize(minHeight = 48.dp),
             ) {
                 Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.size(6.dp))

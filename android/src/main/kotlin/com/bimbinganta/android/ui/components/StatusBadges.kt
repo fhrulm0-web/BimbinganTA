@@ -18,6 +18,7 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.HourglassTop
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -31,11 +32,40 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.bimbinganta.android.ui.theme.BimbinganSemanticColors
 import com.bimbinganta.android.ui.theme.BimbinganThemeTokens
 import com.bimbinganta.shared.model.ApprovalStatus
 import com.bimbinganta.shared.model.RevisionPriority
 import com.bimbinganta.shared.model.RevisionStatus
 import com.bimbinganta.shared.model.SessionMethod
+
+fun ApprovalStatus.compactLabel(): String = when (this) {
+    ApprovalStatus.DRAFT -> "Draf"
+    ApprovalStatus.WAITING -> "Menunggu"
+    ApprovalStatus.NEEDS_REVISION -> "Perbaikan"
+    ApprovalStatus.APPROVED -> "Diterima"
+}
+
+fun statusColorForApproval(status: ApprovalStatus, scheme: ColorScheme, semantic: BimbinganSemanticColors): Color = when (status) {
+    ApprovalStatus.DRAFT -> scheme.onSurfaceVariant
+    ApprovalStatus.WAITING -> semantic.warning
+    ApprovalStatus.NEEDS_REVISION -> scheme.error
+    ApprovalStatus.APPROVED -> semantic.success
+}
+
+fun statusColorForRevision(status: RevisionStatus, scheme: ColorScheme, semantic: BimbinganSemanticColors): Color = when (status) {
+    RevisionStatus.NOT_STARTED -> scheme.onSurfaceVariant
+    RevisionStatus.IN_PROGRESS -> semantic.info
+    RevisionStatus.COMPLETED -> scheme.primary
+    RevisionStatus.NEEDS_REWORK -> scheme.error
+    RevisionStatus.ACCEPTED -> semantic.success
+}
+
+fun statusColorForPriority(priority: RevisionPriority, scheme: ColorScheme, semantic: BimbinganSemanticColors): Color = when (priority) {
+    RevisionPriority.HIGH -> scheme.error
+    RevisionPriority.MEDIUM -> semantic.warning
+    RevisionPriority.LOW -> scheme.onSurfaceVariant
+}
 
 @Composable
 fun StatusPill(text: String, containerColor: Color, contentColor: Color, icon: ImageVector? = null, modifier: Modifier = Modifier) {
@@ -99,28 +129,14 @@ fun StatusDotLabel(
 }
 
 @Composable
-fun approvalDotColor(status: ApprovalStatus): Color = when (status) {
-    ApprovalStatus.DRAFT -> MaterialTheme.colorScheme.outline
-    ApprovalStatus.WAITING -> BimbinganThemeTokens.colors.warning
-    ApprovalStatus.NEEDS_REVISION -> MaterialTheme.colorScheme.error
-    ApprovalStatus.APPROVED -> BimbinganThemeTokens.colors.success
-}
+fun approvalDotColor(status: ApprovalStatus): Color = statusColorForApproval(status, MaterialTheme.colorScheme, BimbinganThemeTokens.colors)
 
 @Composable
-fun revisionDotColor(status: RevisionStatus): Color = when (status) {
-    RevisionStatus.NOT_STARTED -> MaterialTheme.colorScheme.outline
-    RevisionStatus.IN_PROGRESS -> BimbinganThemeTokens.colors.info
-    RevisionStatus.COMPLETED -> MaterialTheme.colorScheme.primary
-    RevisionStatus.NEEDS_REWORK -> MaterialTheme.colorScheme.error
-    RevisionStatus.ACCEPTED -> BimbinganThemeTokens.colors.success
-}
+fun revisionDotColor(status: RevisionStatus): Color = statusColorForRevision(status, MaterialTheme.colorScheme, BimbinganThemeTokens.colors)
 
 @Composable
-fun priorityDotColor(priority: RevisionPriority): Color = when (priority) {
-    RevisionPriority.HIGH -> MaterialTheme.colorScheme.error
-    RevisionPriority.MEDIUM -> BimbinganThemeTokens.colors.warning
-    RevisionPriority.LOW -> MaterialTheme.colorScheme.outline
-}
+fun priorityDotColor(priority: RevisionPriority): Color =
+    statusColorForPriority(priority, MaterialTheme.colorScheme, BimbinganThemeTokens.colors)
 
 @Composable
 fun ApprovalStatusBadge(status: ApprovalStatus, modifier: Modifier = Modifier) {

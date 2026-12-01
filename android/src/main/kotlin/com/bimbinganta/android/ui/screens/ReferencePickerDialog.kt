@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
@@ -22,7 +23,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.bimbinganta.android.ui.components.EmptyStateCard
 import com.bimbinganta.android.ui.theme.BimbinganThemeTokens
 import com.bimbinganta.android.ui.theme.tabularNumbers
 import com.bimbinganta.android.util.FormatUtils
@@ -73,20 +74,13 @@ fun ReferencePickerDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (references.isEmpty()) {
-                    Text(
-                        text = "Pustaka referensi masih kosong.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    EmptyStateCard(
+                        icon = Icons.AutoMirrored.Outlined.MenuBook,
+                        title = "Pustaka masih kosong",
+                        description = "",
+                        actionLabel = "Cari di Crossref",
+                        onActionClick = onOpenJournalsLibrary,
                     )
-                    OutlinedButton(
-                        onClick = onOpenJournalsLibrary,
-                        shape = MaterialTheme.shapes.small,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 48.dp),
-                    ) {
-                        Text("Cari di Crossref")
-                    }
                 } else {
                     OutlinedTextField(
                         value = query,
@@ -106,73 +100,83 @@ fun ReferencePickerDialog(
                         shape = MaterialTheme.shapes.small,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 320.dp),
-                    ) {
-                        items(filtered, key = { it.id }) { ref ->
-                            val isLinked = ref.id in linkedReferenceIds
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        if (isLinked) onUnlink(ref.id) else onLink(ref.id)
-                                    }
-                                    .padding(vertical = 10.dp),
-                                verticalAlignment = Alignment.Top,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Icon(
-                                    imageVector = if (isLinked) {
-                                        Icons.Outlined.CheckCircle
-                                    } else {
-                                        Icons.Outlined.RadioButtonUnchecked
-                                    },
-                                    contentDescription = null,
-                                    tint = if (isLinked) {
-                                        BimbinganThemeTokens.colors.success
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
+                    if (filtered.isEmpty()) {
+                        EmptyStateCard(
+                            icon = Icons.Outlined.Search,
+                            title = "Tidak ada referensi cocok",
+                            description = "",
+                            actionLabel = "Reset Pencarian",
+                            onActionClick = { query = "" },
+                        )
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 320.dp),
+                        ) {
+                            items(filtered, key = { it.id }) { ref ->
+                                val isLinked = ref.id in linkedReferenceIds
+                                Row(
                                     modifier = Modifier
-                                        .padding(top = 2.dp)
-                                        .size(20.dp),
-                                )
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            if (isLinked) onUnlink(ref.id) else onLink(ref.id)
+                                        }
+                                        .padding(vertical = 10.dp),
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    Text(
-                                        text = ref.title,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
+                                    Icon(
+                                        imageVector = if (isLinked) {
+                                            Icons.Outlined.CheckCircle
+                                        } else {
+                                            Icons.Outlined.RadioButtonUnchecked
+                                        },
+                                        contentDescription = null,
+                                        tint = if (isLinked) {
+                                            BimbinganThemeTokens.colors.success
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        modifier = Modifier
+                                            .padding(top = 2.dp)
+                                            .size(20.dp),
                                     )
-                                    val metaParts = buildList {
-                                        add(FormatUtils.formatAuthorsShort(ref.authors))
-                                        ref.publishedYear?.let { add(it.toString()) }
-                                        if (!ref.doi.isNullOrBlank()) add(ref.doi!!)
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    ) {
+                                        Text(
+                                            text = ref.title,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        val metaParts = buildList {
+                                            add(FormatUtils.formatAuthorsShort(ref.authors))
+                                            ref.publishedYear?.let { add(it.toString()) }
+                                            if (!ref.doi.isNullOrBlank()) add(ref.doi!!)
+                                        }
+                                        Text(
+                                            text = metaParts.joinToString(" · "),
+                                            style = MaterialTheme.typography.labelSmall.tabularNumbers(),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
                                     }
-                                    Text(
-                                        text = metaParts.joinToString(" · "),
-                                        style = MaterialTheme.typography.labelSmall.tabularNumbers(),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
                                 }
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             }
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         }
                     }
                     TextButton(
                         onClick = onOpenJournalsLibrary,
                         modifier = Modifier
                             .align(Alignment.Start)
-                            .defaultMinSize(minHeight = 44.dp),
+                            .defaultMinSize(minHeight = 48.dp),
                     ) {
                         Text("+ Cari di Crossref")
                     }
